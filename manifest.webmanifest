@@ -1,0 +1,33 @@
+{
+  "id": "./app/",
+  "name": "Egypt drug register search",
+  "short_name": "EDA Drugs",
+  "description": "Search 90,000+ products registered with the Egyptian Drug Authority: medicines, active ingredients, equivalents, prices and companies (unofficial).",
+  "start_url": "./app/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1a5fcf",
+  "lang": "en",
+  "dir": "auto",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

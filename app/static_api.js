@@ -577,8 +577,12 @@ document.addEventListener("click", e => {
 
 window.EDA_STATIC = true;
 if(document.body) document.body.classList.add("static", "no-rdkit", "no-openpyxl");  // before the page first draws
-// keep the data on the device between visits (app/sw.js); only where service workers are allowed
-if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"))
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+// keep the data and app shell on the device between visits (root ../sw.js covers the full site scope);
+// also clean up any legacy app/sw.js registration from earlier visits.
+if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")){
+  navigator.serviceWorker.getRegistrations().then(regs =>
+    Promise.all(regs.filter(r => /\/app\/sw\.js/.test((r.active && r.active.scriptURL) || "")).map(r => r.unregister()))
+  ).catch(() => {}).finally(() => navigator.serviceWorker.register("../sw.js", {scope: "../"}).catch(() => {}));
+}
 db().then(D => window.requestIdleCallback ? requestIdleCallback(() => haystack(D), {timeout: 1500}) : setTimeout(() => haystack(D), 300));  // load the product table and its search text straight away
 })();
