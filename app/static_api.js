@@ -1023,10 +1023,21 @@ const answers = {
       (!t || [r.trade_name, r.company, r.disease, r.th_group, r.similars, r.alternatives].some(v => (v || "").toLowerCase().includes(t)));
   }),
   "/api/services/monographs": p => apiServicesSimple("services/monographs.json", p, (r, q) => {
-    const t = (q.get("q") || "").trim().toLowerCase(), cat = q.get("category") || "", ik = q.get("ing_key") || "";
-    return (!cat || r.category === cat) && (!ik || r.matched_ing_key === ik) &&
-      (!t || [r.scientific_name, r.arabic_name, r.category, JSON.stringify(r.details || {})].some(v => (v || "").toLowerCase().includes(t)));
+    const t = (q.get("q") || "").trim().toLowerCase(), cat = q.get("category") || "", vol = q.get("volume") || "",
+          fam = q.get("family") || "", ik = q.get("ing_key") || "", lk = q.get("linked") === "1";
+    const cats = r.categories || (r.category ? [r.category] : []);
+    return (!cat || cats.includes(cat) || r.category === cat) && (!vol || r.vol_name === vol) &&
+      (!fam || r.family === fam) && (!ik || r.matched_ing_key === ik) && (!lk || !!r.matched_ing_key) &&
+      (!t || [r.scientific_name, r.arabic_name, r.family, r.english_names, r.synonyms, cats.join(" "),
+              r.parts_used, r.constituents, r.indications, r.contraindications, r.interactions]
+              .some(v => (v || "").toLowerCase().includes(t)));
   }),
+  "/api/services/monograph": async p => {
+    const c = (p.get("code") || "").trim().toLowerCase();
+    const d = await load("services/monographs.json").catch(() => ({rows: []}));
+    const hit = (d.rows || []).find(r => String(r.mono_code || "").toLowerCase() === c || String(r.scientific_name || "").toLowerCase() === c);
+    return hit || [404, {error: "Monograph not found"}];
+  },
   "/api/services/variations": p => apiServicesSimple("services/variations.json", p, (r, q) => {
     const t = (q.get("q") || "").trim().toLowerCase(), dom = q.get("domain") || "", pr = q.get("procedure") || "";
     return (!dom || r.domain === dom) && (!pr || r.procedure_type === pr) &&
@@ -1072,6 +1083,7 @@ window.fetch = async function(input, init){
 
 // structure drawings are pre-drawn files; the page asks for them through this
 window.STATIC_STRUCT = key => DATA + "struct/" + key.replace(/[^A-Za-z0-9_-]/g, "_") + ".svg";
+window.STATIC_MONO_IMG = fn => DATA + "services/mono_img/" + encodeURIComponent(fn);
 
 // the drug-list CSV link is made in the browser
 document.addEventListener("click", e => {

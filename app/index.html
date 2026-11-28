@@ -267,6 +267,15 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
 .code-pill span{color:var(--muted);font-size:11px}
 .rel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
 .rel-card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.mono-hero{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}
+.mono-img{width:150px;height:150px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--bg);flex-shrink:0}
+.mono-thumb{width:46px;height:46px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--bg);flex-shrink:0}
+.mono-sec{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.mono-sec.warn{background:var(--panel);border-inline-start:4px solid var(--err)}
+.mono-sec h3{margin:0 0 8px;color:var(--accent)}
+.mono-sec td{word-break:break-word;overflow-wrap:anywhere}
+.mono-field{margin:6px 0;font-size:13.5px;line-height:1.5;white-space:pre-line;unicode-bidi:plaintext}
+@media (max-width:700px){.mono-img{width:110px;height:110px}}
 </style></head><body>
 <header>
   <div class="topbar">
@@ -379,7 +388,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261128232057"></script>
+<script src="static_api.js?v=20261128235943"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -388,6 +397,7 @@ const money = p => p == null ? "" : `${(+p).toLocaleString(undefined,{minimumFra
 const ingHref = k => "#/ingredient/" + encodeURIComponent(k);
 // structure drawing: from the server, or a pre-drawn file in the static copy (static_api.js)
 const structUrl = k => window.STATIC_STRUCT ? window.STATIC_STRUCT(k) : "/api/structure?key=" + encodeURIComponent(k);
+const monoImgUrl = r => r && r.local_img ? (window.STATIC_MONO_IMG ? window.STATIC_MONO_IMG(r.local_img) : "/api/services/mono-img?f=" + encodeURIComponent(r.local_img)) : "";
 const coHref = n => "#/company/" + encodeURIComponent(n);
 let page = 0, selected = null, timer = null;
 
@@ -795,9 +805,19 @@ async function pageIngredient(key){
     if(!box || !m || !m.rows || !m.rows.length) return;
     box.innerHTML = `<h3>Egyptian Herbal Monograph (EDA)</h3>
       <p class="meta">Matched ${num(m.rows.length)} monograph entry(ies) from the official <a href="#/monograph">EDA Herbal Monograph Portal</a>.</p>
-      ${m.rows.map(r => `<details class="ph" open><summary>${esc(r.scientific_name||"")}${r.arabic_name ? " · " + esc(r.arabic_name) : ""} (${esc(r.category||"")})</summary>
-        ${Object.entries(r.details || {}).map(([k, v]) => `<div class="it"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("") || `<p class="meta">Botanical index entry (#${esc(r.mono_code || "")}).</p>`}
-      </details>`).join("")}`;
+      ${m.rows.map(r => {
+        const cats = (r.categories || []).map(c => `<a class="tag" href="#/monograph?category=${encodeURIComponent(c)}">${esc(c)}</a>`).join(" ");
+        return `<details class="ph" open><summary><b>${esc(r.scientific_name||"")}</b>${r.arabic_name ? " · " + esc(r.arabic_name) : ""} ${r.family ? `<span class="meta">(${esc(r.family)})</span>` : ""} ${cats}</summary>
+          <div class="toolbar">
+            <a class="btn primary" href="#/monograph/${encodeURIComponent(r.mono_code || "")}">Open Full Monograph ›</a>
+            ${r.pdf_url ? ext(r.pdf_url, "Official PDF ↗") : ""}
+          </div>
+          ${r.parts_used ? `<div class="mono-field"><b>Parts used:</b> ${esc(r.parts_used)}</div>` : ""}
+          ${r.indications ? `<div class="mono-field"><b>Medicinal uses:</b> ${esc(r.indications)}</div>` : ""}
+          ${r.posology ? `<div class="mono-field"><b>Posology:</b> ${esc(r.posology.slice(0, 320))}${r.posology.length > 320 ? "…" : ""}</div>` : ""}
+          ${r.contraindications ? `<div class="mono-field"><b>Contraindications:</b> ${esc(r.contraindications)}</div>` : ""}
+        </details>`;
+      }).join("")}`;
   }).catch(() => {});
   if($("#ing-geo")) loadGeoEntity("ingredient", d.key, d.title, "#ing-geo");
   if($("#ing-targets")) loadIngTargets(d);
@@ -3272,43 +3292,143 @@ async function pageSimilars(arg){
 
 async function pageMonograph(arg){
   const P = $("#page");
+  const cleanArg = (arg || "").trim();
+  const fieldHtml = (lbl, val) => val ? `<div class="mono-field"><b>${lbl}:</b>\n${esc(val)}</div>` : "";
+  // Single structured clinical monograph detail view: #/monograph/<code>
+  if(cleanArg && !cleanArg.includes("?")){
+    P.innerHTML = `<p class="meta">Loading Herbal Monograph…</p>`;
+    let r;
+    try { r = await get("/api/services/monograph?code=" + encodeURIComponent(cleanArg)); }
+    catch(e){ P.innerHTML = `<p><a href="#/monograph">← All Herbal Monographs</a></p><h2>Herbal Monograph</h2><div class="errbox">${esc(e.message)}</div>`; return; }
+    const det = r.details || {};
+    const cats = (r.categories || []).map(c => `<a class="chip" href="#/monograph?category=${encodeURIComponent(c)}">${esc(c)}</a>`).join(" ");
+    const hasSafety = r.contraindications || r.warnings || r.interactions || r.pregnancy_lactation || r.undesirable_effects || r.driving_machines || r.overdose;
+    P.innerHTML = `
+      <p><a href="#/monograph">← All Egyptian Herbal Monographs</a></p>
+      ${edaSubNav("monograph")}
+      <div class="mono-hero">
+        ${monoImgUrl(r) ? `<img class="mono-img" src="${esc(monoImgUrl(r))}" alt="${esc(r.scientific_name || "")}" onerror="this.style.display='none'">` : ""}
+        <div style="flex:1;min-width:220px">
+          <h2>${esc(r.scientific_name || "")}${r.arabic_name ? ` <span style="font-weight:400;color:var(--muted)">· ${esc(r.arabic_name)}</span>` : ""}</h2>
+          <p class="meta">Monograph #${esc(r.mono_code || "")}${r.vol_name ? ` · <b>${esc(r.vol_name)}</b>` : ""}${r.family ? ` · Family: <b>${esc(r.family)}</b>` : ""}${r.last_revised ? ` · Revised ${esc(r.last_revised)}` : ""}</p>
+          ${cats ? `<div class="chips" style="margin:8px 0">${cats}</div>` : ""}
+          <div class="toolbar">
+            ${r.pdf_url ? `<a class="btn primary" href="${esc(r.pdf_url)}" target="_blank" rel="noopener noreferrer">Full Monograph PDF ↗</a>` : ""}
+            ${r.matched_ing_key ? `<a class="btn" href="${ingHref(r.matched_ing_key)}">Egypt Products (${esc(r.matched_ing_title || r.matched_ing_key)}) ›</a>` : ""}
+            <a class="btn" href="https://eservices.edaegypt.gov.eg/Monograph/" target="_blank" rel="noopener noreferrer">EDA Portal ↗</a>
+          </div>
+          ${r.audio_url ? `<audio controls preload="none" src="${esc(r.audio_url)}" style="max-width:100%;height:34px;margin-top:6px"></audio>` : ""}
+        </div>
+      </div>
+      <div class="mono-sec">
+        <h3>Botanical Identity &amp; Parts Used</h3>
+        <table class="kv"><tbody>
+          ${r.family ? `<tr><td>Botanical Family</td><td>${esc(r.family)}</td></tr>` : ""}
+          ${r.english_names ? `<tr><td>Common Names (EN)</td><td>${esc(r.english_names)}</td></tr>` : ""}
+          ${r.synonyms ? `<tr><td>Synonyms</td><td>${esc(r.synonyms)}</td></tr>` : ""}
+          ${r.parts_used ? `<tr><td>Medicinal Parts Used</td><td>${esc(r.parts_used)}</td></tr>` : ""}
+          ${r.image_source ? `<tr><td>Image Source</td><td class="meta">${r.image_source.startsWith("http") ? ext(r.image_source, r.image_source) : esc(r.image_source)}</td></tr>` : ""}
+        </tbody></table>
+      </div>
+      ${(r.constituents || r.indications) ? `<div class="mono-sec">
+        <h3>Chemistry &amp; Clinical Indications</h3>
+        ${fieldHtml("Major Chemical Constituents", r.constituents)}
+        ${fieldHtml("Medicinal Uses & Indications", r.indications)}
+      </div>` : ""}
+      ${(r.preparations || r.posology) ? `<div class="mono-sec">
+        <h3>Herbal Preparations &amp; Posology (Dosing)</h3>
+        ${fieldHtml("Herbal Preparations", r.preparations)}
+        ${fieldHtml("Posology & Administration", r.posology)}
+      </div>` : ""}
+      ${hasSafety ? `<div class="mono-sec warn">
+        <h3>Clinical Safety, Contraindications &amp; Interactions</h3>
+        ${fieldHtml("Contraindications", r.contraindications)}
+        ${fieldHtml("Special Warnings & Precautions", r.warnings)}
+        ${fieldHtml("Drug / Herb Interactions", r.interactions)}
+        ${fieldHtml("Fertility, Pregnancy & Lactation", r.pregnancy_lactation)}
+        ${fieldHtml("Effects on Driving & Machines", r.driving_machines)}
+        ${fieldHtml("Undesirable Effects", r.undesirable_effects)}
+        ${fieldHtml("Overdose", r.overdose)}
+      </div>` : ""}
+      ${(r.biological_activities || r.references_text) ? `<div class="mono-sec">
+        <h3>Regulatory Notes &amp; References</h3>
+        ${fieldHtml("Relevant Biological Activities", r.biological_activities)}
+        ${fieldHtml("References", r.references_text)}
+      </div>` : ""}`;
+    return;
+  }
+
   P.innerHTML = `<p class="meta">Loading Egyptian Herbal Monograph…</p>`;
-  const q = hashParam(arg, "q"), cat = hashParam(arg, "category");
-  const apiUrl = `/api/services/monographs?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}&limit=500`;
+  const q = hashParam(cleanArg, "q"), cat = hashParam(cleanArg, "category"), vol = hashParam(cleanArg, "volume"), fam = hashParam(cleanArg, "family");
+  const linked = hashParam(cleanArg, "linked") === "1";
+  const page = Math.max(0, +hashParam(cleanArg, "page") || 0), perPage = 30;
+  const apiUrl = `/api/services/monographs?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}&volume=${encodeURIComponent(vol)}&family=${encodeURIComponent(fam)}${linked ? "&linked=1" : ""}&limit=${perPage}&offset=${page * perPage}`;
   let d;
   try { d = await get(apiUrl); }
   catch(e){ P.innerHTML = `<h2>Egyptian Herbal Monograph</h2>${edaSubNav("monograph")}<p class="note">${esc(e.message)}</p>`; return; }
-  const hrefFor = (nq, nc) => "#/monograph?" + [nc && "category=" + encodeURIComponent(nc), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
-  const catOpts = `<option value="">All categories (${num(d.all_total || d.total)})</option>` + (d.categories || []).map(c => `<option value="${esc(c.name)}" ${c.name === cat ? "selected" : ""}>${esc(c.name)} (${num(c.count)})</option>`).join("");
-  const cards = (d.rows || []).map(r => {
-    const det = r.details || {};
-    const detHtml = Object.entries(det).map(([k, v]) => `<div style="margin:4px 0;font-size:12.5px"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("");
-    const link = r.matched_ing_key
-      ? `<a href="${ingHref(r.matched_ing_key)}" class="tag ok" title="Matched ingredient in EDA Register">${esc(r.matched_ing_title || "Registered ingredient")} ›</a>`
-      : "";
-    return `<details class="ph" ${detHtml && d.rows.length <= 20 ? "open" : ""}>
-      <summary><b>${esc(r.scientific_name || "")}</b> ${r.arabic_name ? " · " + esc(r.arabic_name) : ""} <span class="tag">${esc(r.category || "")}</span> ${r.vol_no ? `<span class="meta">Vol ${esc(r.vol_no)}</span>` : ""} ${link}</summary>
-      ${detHtml || `<p class="meta">Monograph botanical entry (#${esc(r.mono_code || "")}).</p>`}
-    </details>`;
+  const hrefFor = (nq, nc, nv, nf, nl, np) => "#/monograph?" + [
+    nc && "category=" + encodeURIComponent(nc), nv && "volume=" + encodeURIComponent(nv),
+    nf && "family=" + encodeURIComponent(nf), nl && "linked=1", nq && "q=" + encodeURIComponent(nq),
+    np && "page=" + np
+  ].filter(Boolean).join("&");
+  const optList = (lbl, list, cur) => `<option value="">${lbl}</option>` + (list || []).map(x => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const catPills = `<button class="pathway-spec-btn ${!cat ? "on" : ""}" data-mcat="">All (${num(d.all_total || 0)})</button>` +
+    (d.categories || []).slice(0, 16).map(c => `<button class="pathway-spec-btn ${c.name === cat ? "on" : ""}" data-mcat="${esc(c.name)}">${esc(c.name)} (${num(c.count)})</button>`).join("");
+  const totalHits = +(d.total || 0), totalPages = Math.max(1, Math.ceil(totalHits / perPage));
+  const shownFrom = (d.rows || []).length ? (page * perPage + 1) : 0, shownTo = page * perPage + (d.rows || []).length;
+  const rowsHtml = (d.rows || []).map(r => {
+    const tags = (r.categories || []).map(c => `<a class="tag" href="${hrefFor(q, c, vol, fam, linked, 0)}">${esc(c)}</a>`).join(" ");
+    const preview = r.indications || r.constituents || r.parts_used || "";
+    const detailHref = "#/monograph/" + encodeURIComponent(r.mono_code || r.scientific_name || "");
+    return `<tr>
+      <td><div style="display:flex;gap:10px;align-items:flex-start">
+        ${monoImgUrl(r) ? `<img class="mono-thumb" loading="lazy" src="${esc(monoImgUrl(r))}" alt="" onerror="this.style.display='none'">` : ""}
+        <div>
+          <a href="${detailHref}"><b>${esc(r.scientific_name || "")}</b></a>
+          ${r.arabic_name ? `<div style="font-size:13px">${esc(r.arabic_name)}</div>` : ""}
+          <div class="meta">${r.family ? esc(r.family) + " · " : ""}#${esc(r.mono_code || "")}</div>
+        </div>
+      </div></td>
+      <td><div>${tags || "—"}</div>${r.vol_name ? `<div class="meta" style="margin-top:4px">${esc(r.vol_name)}</div>` : ""}</td>
+      <td style="font-size:12.5px">${r.parts_used ? `<div><b>Parts:</b> ${esc(r.parts_used.slice(0, 90))}${r.parts_used.length > 90 ? "…" : ""}</div>` : ""}
+        ${preview ? `<div class="meta">${esc(preview.slice(0, 160))}${preview.length > 160 ? "…" : ""}</div>` : `<span class="meta">—</span>`}
+        ${r.contraindications ? `<div class="meta" style="color:var(--err)"><b>Safety alerts</b> recorded</div>` : ""}</td>
+      <td class="meta">
+        <div><a href="${detailHref}"><b>Open monograph ›</b></a></div>
+        ${r.pdf_url ? `<div>${ext(r.pdf_url, "PDF ↗")}</div>` : ""}
+        ${r.matched_ing_key ? `<div style="margin-top:4px"><a class="tag ok" href="${ingHref(r.matched_ing_key)}">${esc(r.matched_ing_title || "Registered")} ›</a></div>` : ""}
+      </td>
+    </tr>`;
   }).join("");
   P.innerHTML = `
     <h2>Egyptian Herbal Monograph ${pageTools(apiUrl, "eda_herbal_monograph")}</h2>
-    <p class="meta">Medicinal plants &amp; herbal preparations indexed from the official EDA Herbal Monograph portal
+    <p class="meta">Official medicinal plants, herbal formulations &amp; essential oils from the EDA Herbal Monograph Portal
       (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.pdf_url ? " · " + ext(d.pdf_url, "Collected Monograph PDF (2026) ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
     ${edaSubNav("monograph")}
     <div class="tiles">
-      ${tile(num(d.all_total || d.total), "medicinal plants indexed")}
-      ${tile(num(d.linked_count || 0), "linked to EDA herbal ingredients")}
-      ${tile(num((d.categories || []).length), "therapeutic groups")}
+      ${tile(num(d.all_total || d.total), "total monographs indexed")}
+      ${tile(num(d.detailed_count || 0), "with full clinical profile")}
+      ${tile(num((d.categories || []).length), "therapeutic categories")}
+      ${tile(num(d.linked_count || 0), "linked to Egypt products")}
     </div>
+    <div class="pathway-spec-bar" id="mcat-pills">${catPills}</div>
     <div class="toolbar">
-      <input type="search" id="mq" aria-label="Search herbal monographs" placeholder="Search scientific name, Arabic name, constituents, indications…" style="flex:1" value="${esc(q)}">
-      <select id="mcat" aria-label="Category">${catOpts}</select>
+      <input type="search" id="mq" aria-label="Search herbal monographs" placeholder="Search plant name, Arabic, family, indication, constituent, interaction…" style="flex:1" value="${esc(q)}">
+      <select id="mcat" aria-label="Therapeutic Category">${optList("All categories (" + num(d.all_total || 0) + ")", d.categories, cat)}</select>
+      <select id="mvol" aria-label="Monograph Volume">${optList("All volumes", d.volumes, vol)}</select>
+      <select id="mfam" aria-label="Botanical Family">${optList("All families", d.families, fam)}</select>
+      <label class="chk"><input type="checkbox" id="mlinked" ${linked ? "checked" : ""}> Registered in Egypt only</label>
     </div>
-    ${cards || `<p class="meta">No monographs match this filter.</p>`}`;
-  const go = () => { location.hash = hrefFor($("#mq").value.trim(), $("#mcat").value); };
-  let t; $("#mq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
-  $("#mcat").onchange = go;
+    ${rowsHtml ? `<p class="meta">Showing <b>${num(shownFrom)}–${num(shownTo)}</b> of <b>${num(totalHits)}</b> herbal monographs (click any plant for constituents, dosing, safety &amp; PDF).</p>
+      <div class="sub"><table><thead><tr><th>Plant / Arabic Name &amp; Family</th><th>Therapeutic Categories &amp; Volume</th><th>Parts Used &amp; Clinical Summary</th><th>Profile &amp; Links</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+      ${totalPages > 1 ? `<div class="pager"><button id="mprev" type="button" ${page <= 0 ? "disabled" : ""}>← Prev</button><span>Page ${num(page + 1)} of ${num(totalPages)}</span><button id="mnext" type="button" ${page + 1 >= totalPages ? "disabled" : ""}>Next →</button></div>` : ""}`
+      : `<p class="meta">No herbal monographs match this filter.</p>`}`;
+  const go = (np = 0) => { location.hash = hrefFor($("#mq").value.trim(), $("#mcat").value, $("#mvol").value, $("#mfam").value, $("#mlinked").checked, np); };
+  let t; $("#mq").oninput = () => { clearTimeout(t); t = setTimeout(() => go(0), 300); };
+  $("#mcat").onchange = () => go(0); $("#mvol").onchange = () => go(0); $("#mfam").onchange = () => go(0); $("#mlinked").onchange = () => go(0);
+  $("#mcat-pills").querySelectorAll("button[data-mcat]").forEach(b => { b.onclick = () => { $("#mcat").value = b.dataset.mcat; go(0); }; });
+  if($("#mprev")) $("#mprev").onclick = () => { if(page > 0) go(page - 1); };
+  if($("#mnext")) $("#mnext").onclick = () => { if(page + 1 < totalPages) go(page + 1); };
 }
 
 async function pageVariations(arg){
