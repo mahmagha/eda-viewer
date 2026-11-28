@@ -512,6 +512,470 @@ async function apiOntologySearch(qStr){
   return {total: matches.length, query: qStr, results: matches};
 }
 
+async function apiServicesReception(p){
+  const d = await load("services/reception.json").catch(() => ({
+    portal: "reception", title: "EDA Reception", all_total: 0, total: 0, admins: [], rows: []
+  }));
+  const q = (p.get("q") || "").trim().toLowerCase();
+  const admin = (p.get("admin") || "").trim();
+  const off = Math.max(0, parseInt(p.get("offset") || "0", 10));
+  const lim = Math.max(1, Math.min(parseInt(p.get("limit") || "500", 10), 5000));
+  let rows = d.rows || [];
+  if(admin) rows = rows.filter(r => r.central_admin === admin);
+  if(q) rows = rows.filter(r =>
+    (r.form_name || "").toLowerCase().includes(q) ||
+    (r.department || "").toLowerCase().includes(q) ||
+    (r.central_admin || "").toLowerCase().includes(q) ||
+    (r.sheet_id || "").toLowerCase().includes(q)
+  );
+  return {
+    ...d,
+    total: rows.length,
+    rows: rows.slice(off, off + lim)
+  };
+}
+
+async function apiServicesBioInspections(p){
+  const d = await load("services/bio_inspections.json").catch(() => ({
+    portal: "bio_inspections", title: "Biological Inspection", all_total: 0, total: 0, matched_count: 0, countries: [], statuses: [], rows: []
+  }));
+  const q = (p.get("q") || "").trim().toLowerCase();
+  const country = (p.get("country") || "").trim();
+  const status = (p.get("status") || "").trim();
+  const ckey = (p.get("company_key") || "").trim();
+  const off = Math.max(0, parseInt(p.get("offset") || "0", 10));
+  const lim = Math.max(1, Math.min(parseInt(p.get("limit") || "500", 10), 5000));
+  let rows = d.rows || [];
+  if(country) rows = rows.filter(r => r.country === country);
+  if(status) rows = rows.filter(r => r.gmp_status === status);
+  if(ckey) rows = rows.filter(r => r.matched_company_key === ckey);
+  if(q) rows = rows.filter(r =>
+    [r.company_name, r.product_name, r.agent, r.serial_no, r.country, r.regulatory_action, r.lead_inspector]
+      .some(v => (v || "").toLowerCase().includes(q))
+  );
+  return {...d, total: rows.length, rows: rows.slice(off, off + lim)};
+}
+
+async function apiServicesGcpInspections(p){
+  const d = await load("services/gcp_inspections.json").catch(() => ({
+    portal: "gcp_inspections", title: "GCP Inspection", all_total: 0, total: 0, matched_sponsors: 0, matched_ings: 0,
+    decisions: [], phases: [], imp_types: [], countries: [], rows: []
+  }));
+  const q = (p.get("q") || "").trim().toLowerCase();
+  const decision = (p.get("decision") || "").trim();
+  const phase = (p.get("phase") || "").trim();
+  const impType = (p.get("imp_type") || "").trim();
+  const country = (p.get("country") || "").trim();
+  const ckey = (p.get("company_key") || "").trim();
+  const ikey = (p.get("ing_key") || "").trim();
+  const off = Math.max(0, parseInt(p.get("offset") || "0", 10));
+  const lim = Math.max(1, Math.min(parseInt(p.get("limit") || "500", 10), 5000));
+  let rows = d.rows || [];
+  if(decision) rows = rows.filter(r => r.regulatory_decision === decision);
+  if(phase) rows = rows.filter(r => r.study_phase === phase);
+  if(impType) rows = rows.filter(r => r.imp_type === impType);
+  if(country) rows = rows.filter(r => r.country === country);
+  if(ckey) rows = rows.filter(r => r.matched_sponsor_key === ckey);
+  if(ikey) rows = rows.filter(r => r.matched_ing_key === ikey);
+  if(q) rows = rows.filter(r =>
+    [r.study_code, r.sponsor, r.cro, r.imp_name, r.inspected_site, r.regulatory_decision, r.follow_up_activities]
+      .some(v => (v || "").toLowerCase().includes(q))
+  );
+  return {...d, total: rows.length, rows: rows.slice(off, off + lim)};
+}
+
+async function apiServicesPharmacies(p){
+  const sum = await load("services/pharmacies/summary.json").catch(() => ({
+    portal: "pharmacies", title: "Pharmacies Inspection", all_total: 0, total: 0,
+    governorates: [], types: [], compliances: [], rows: []
+  }));
+  const q = (p.get("q") || "").trim().toLowerCase();
+  const gov = (p.get("gov") || "").trim();
+  const ptype = (p.get("ptype") || "").trim();
+  const comp = (p.get("compliance") || "").trim();
+  const off = Math.max(0, parseInt(p.get("offset") || "0", 10));
+  const lim = Math.max(1, Math.min(parseInt(p.get("limit") || "150", 10), 5000));
+  const govs = sum.governorates || [];
+  let rows = [];
+  if(gov){
+    const g = govs.find(x => x.name === gov);
+    if(g) rows = await load(`services/pharmacies/${g.idx}.json`).catch(() => []);
+  } else if(!q && !ptype && !comp && govs.length){
+    // Default overview loads the largest governorate shard immediately so initial view stays lightweight
+    rows = await load(`services/pharmacies/${govs[0].idx}.json`).catch(() => []);
+  } else if(govs.length){
+    const shards = await Promise.all(govs.map(g => load(`services/pharmacies/${g.idx}.json`).catch(() => [])));
+    rows = shards.flat();
+  }
+  if(ptype) rows = rows.filter(r => r.pharmacy_type === ptype);
+  if(comp) rows = rows.filter(r => r.compliance === comp);
+  if(q) rows = rows.filter(r =>
+    [r.pharmacy_name, r.address, r.license_no, r.violation_type, r.governorate]
+      .some(v => (v || "").toLowerCase().includes(q))
+  );
+  return {
+    ...sum,
+    total: (!gov && !q && !ptype && !comp) ? sum.all_total : rows.length,
+    rows: rows.slice(off, off + lim)
+  };
+}
+
+async function apiServicesSimple(file, p, filterFn){
+  const d = await load(file).catch(() => ({all_total: 0, total: 0, rows: []}));
+  const off = Math.max(0, parseInt(p.get("offset") || "0", 10));
+  const lim = Math.max(1, Math.min(parseInt(p.get("limit") || "500", 10), 5000));
+  const rows = (d.rows || []).filter(r => filterFn(r, p));
+  return {...d, total: rows.length, rows: rows.slice(off, off + lim)};
+}
+
+// ------------------------------------------------------------------ NCBI GEO hybrid client (pre-indexed shards + live CORS E-utilities)
+const GEO_REC_SHARDS = 256, COND_SHARDS = 128;
+const _ncbiCache = new Map();
+let _ncbiChain = Promise.resolve(), _lastNcbi = 0;
+function ncbiFetchText(url, timeoutMs = 10000){
+  if(_ncbiCache.has(url)) return _ncbiCache.get(url);
+  const run = _ncbiChain.then(async () => {
+    const gap = 360 - (performance.now() - _lastNcbi);
+    if(gap > 0) await new Promise(r => setTimeout(r, gap));
+    _lastNcbi = performance.now();
+    const ctrl = new AbortController();
+    const id = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await realFetch(url, {signal: ctrl.signal});
+      if(!r.ok) throw new Error("NCBI HTTP " + r.status);
+      return await r.text();
+    } finally { clearTimeout(id); }
+  });
+  _ncbiChain = run.catch(() => {});
+  const p = run.catch(e => { _ncbiCache.delete(url); throw e; });
+  _ncbiCache.set(url, p);
+  return p;
+}
+const httpsFtp = u => String(u || "").replace(/^ftp:\/\/ftp\.ncbi\.nlm\.nih\.gov\//, "https://ftp.ncbi.nlm.nih.gov/");
+function mapGeoSummary(uid, item){
+  const acc = String(item.accession || "").toUpperCase();
+  const et = String(item.entrytype || acc.slice(0, 3)).toUpperCase();
+  return {
+    accession: acc, uid: String(uid), entry_type: et, title: item.title || "", summary: item.summary || "",
+    overall_design: "", taxon: item.taxon || "", gdstype: item.gdstype || "", gpl: item.gpl || "",
+    n_samples: +(item.n_samples || 0), pdat: item.pdat || "", bioproject: item.bioproject || "",
+    ftplink: httpsFtp(item.ftplink), geo2r: item.geo2r || "",
+    pubmedids: (item.pubmedids || []).map(String),
+    samples: (item.samples || []).filter(s => s && s.accession).map(s => ({accession: s.accession, title: s.title || ""})),
+    suppl: [], ncbi_url: `https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${acc}`,
+    geo2r_url: (item.geo2r === "yes" || et === "GSE") ? `https://www.ncbi.nlm.nih.gov/geo/geo2r/?acc=${acc}` : "",
+  };
+}
+async function liveGeoSearch(term, retmax = 20, retstart = 0){
+  const qs = new URLSearchParams({db: "gds", term, retmax, retstart, retmode: "json", tool: "eda_drugs_viewer"});
+  const s = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?" + qs));
+  const res = s.esearchresult || {}, uids = (res.idlist || []).map(String), total = +(res.count || 0);
+  if(!uids.length) return {total, rows: []};
+  const sm = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?" +
+    new URLSearchParams({db: "gds", id: uids.join(","), retmode: "json", tool: "eda_drugs_viewer"}))).result || {};
+  return {total, rows: uids.map(u => sm[u] && sm[u].accession ? mapGeoSummary(u, sm[u]) : null).filter(Boolean)};
+}
+async function geoRelatedIngs(title, summary){
+  const text = ` ${title} ${summary} `.toLowerCase();
+  const D = await db(), hits = [];
+  for(const g of D.ings.slice(0, 600)){
+    const t = g.title.toLowerCase().trim();
+    if(t.length >= 5 && new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(text)){
+      hits.push({key: g.key, title: g.title, drug_count: g.drugs.length});
+      if(hits.length >= 8) break;
+    }
+  }
+  return hits;
+}
+async function apiGeoSearch(p){
+  const q = (p.get("q") || "").trim(), et = (p.get("type") || "").trim(), org = (p.get("org") || "").trim(), pg = Math.max(0, +(p.get("page") || 0));
+  if(/^(GSE|GDS|GPL|GSM)\d+$/i.test(q)){
+    const rec = await apiGeoRecord(q.toUpperCase());
+    return rec ? {total: 1, page: 0, live: true, query: q, rows: [rec]} : {total: 0, page: 0, live: true, query: q, rows: []};
+  }
+  if(q){
+    const parts = [q, et ? `${et.toLowerCase()}[Entry Type]` : "(gse[Entry Type] OR gds[Entry Type])"];
+    if(org) parts.push(`"${org}"[Organism]`);
+    const term = parts.join(" AND ");
+    try { const l = await liveGeoSearch(term, 20, pg * 20); return {total: l.total, page: pg, live: true, query: term, rows: l.rows}; }
+    catch(e){}
+  }
+  const sum = await load("geo/summary.json").catch(() => ({featured: []}));
+  let rows = sum.featured || [];
+  if(et) rows = rows.filter(r => r.entry_type === et.toUpperCase());
+  if(org) rows = rows.filter(r => (r.taxon || "").toLowerCase().includes(org.toLowerCase()));
+  if(q) rows = rows.filter(r => [r.accession, r.title, r.summary].some(v => (v || "").toLowerCase().includes(q.toLowerCase())));
+  return {total: rows.length, page: pg, live: false, query: q, rows: rows.slice(pg * 20, (pg + 1) * 20)};
+}
+async function apiGeoRecord(acc){
+  acc = String(acc || "").trim().toUpperCase();
+  if(!/^(GSE|GDS|GPL|GSM)\d+$/.test(acc)) return [404, {error: "Invalid accession"}];
+  let rec = await load(`geo/recs/${shard(acc, GEO_REC_SHARDS)}.json`).then(m => m[acc]).catch(() => null);
+  if(!rec){
+    const l = await liveGeoSearch(`${acc}[Accession]`, 1, 0).catch(() => ({rows: []}));
+    rec = l.rows[0] || null;
+  }
+  if(!rec) return [404, {error: "GEO accession not found"}];
+  if(!rec.overall_design && /^(GSE|GDS|GSM)/.test(acc)){
+    try {
+      const txt = await ncbiFetchText(`https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${acc}&targ=self&form=text&view=brief`, 8000);
+      const od = [], sup = [];
+      for(const ln of txt.split(/\r?\n/)){
+        const eq = ln.indexOf("="); if(eq < 0) continue;
+        const k = ln.slice(0, eq).trim(), v = ln.slice(eq + 1).trim();
+        if(["!Series_overall_design", "!Sample_description", "!Sample_treatment_protocol_ch1"].includes(k) && v) od.push(v);
+        else if(k.endsWith("_supplementary_file") && v && v.toUpperCase() !== "NONE") sup.push(httpsFtp(v));
+      }
+      rec = {...rec, overall_design: od.join("\n") || rec.overall_design, suppl: sup.length ? sup.slice(0, 30) : (rec.suppl || [])};
+    } catch(e){}
+  }
+  rec.related_ingredients = await geoRelatedIngs(rec.title, rec.summary);
+  return rec;
+}
+async function apiGeoEntity(kind, id, live){
+  const folder = kind === "condition" ? "cond" : "ing", sh = kind === "condition" ? COND_SHARDS : ING_SHARDS;
+  if(!live){
+    const hit = await load(`geo/${folder}/${shard(String(id), sh)}.json`).then(m => m[String(id)]).catch(() => null);
+    if(hit) return {...hit, cached: true};
+  }
+  let qt = "";
+  if(kind === "ingredient"){
+    const D = await db(), g = D.byKey.get(id);
+    if(g) qt = g.title;
+  } else {
+    const c = await load(`clinical/condition/${id}.json`).catch(() => null);
+    if(c) qt = c.title;
+  }
+  if(!qt || qt.length < 4) return {id, key: id, total: 0, query_term: "", cached: false, rows: []};
+  const term = kind === "condition" ? `"${qt}"[Title] AND "Homo sapiens"[Organism] AND gse[Entry Type]` : `"${qt}"[Title] AND (gse[Entry Type] OR gds[Entry Type])`;
+  const l = await liveGeoSearch(term, 8, 0).catch(() => ({total: 0, rows: []}));
+  return {id, key: id, total: l.total, query_term: qt, match_scope: "title", cached: false, rows: l.rows};
+}
+
+// ------------------------------------------------------------------ Wave 2 Genomics (ClinPGx + live/cached NCBI Gene & ClinVar)
+async function apiGenomicsPgx(p){
+  const d = await load("genomics/pgx.json").catch(() => ({ready: false, all_total: 0, total: 0, linked_ingredients: 0, unique_genes: 0, sources: [], genes: [], rows: []}));
+  const q = (p.get("q") || "").trim().toLowerCase(), src = p.get("source") || "", kind = p.get("kind") || "", ik = p.get("ing_key") || "", gene = (p.get("gene") || "").toUpperCase();
+  const off = Math.max(0, +(p.get("offset") || 0)), lim = Math.max(1, Math.min(+(p.get("limit") || 300), 5000));
+  let rows = d.rows || [];
+  if(src) rows = rows.filter(r => r.source === src);
+  if(kind) rows = rows.filter(r => r.kind === kind);
+  if(ik) rows = rows.filter(r => (r.matched_ings || []).some(m => m.key === ik));
+  if(gene) rows = rows.filter(r => (r.genes || []).some(g => g.symbol === gene));
+  if(q) rows = rows.filter(r => [r.name, r.summary, JSON.stringify(r.chemicals), JSON.stringify(r.genes)].some(v => (v || "").toLowerCase().includes(q)));
+  return {...d, total: rows.length, rows: rows.slice(off, off + lim)};
+}
+async function apiGenomicsGenesList(q){
+  const d = await load("genomics/genes.json").catch(() => ({total: 0, rows: []}));
+  const ql = (q || "").trim().toLowerCase();
+  const rows = (d.rows || []).filter(r => !ql || [r.symbol, r.nomenclature_name, r.aliases, r.summary].some(v => (v || "").toLowerCase().includes(ql)));
+  return {total: rows.length, rows};
+}
+async function liveNcbiGene(sym){
+  const qs = new URLSearchParams({db: "gene", term: `${sym}[Sym] AND "Homo sapiens"[Organism]`, retmax: 2, retmode: "json", tool: "eda_drugs_viewer"});
+  const s = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?" + qs));
+  const uid = (s.esearchresult && s.esearchresult.idlist && s.esearchresult.idlist[0]);
+  if(!uid) return null;
+  const sm = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?" + new URLSearchParams({db: "gene", id: uid, retmode: "json"}))).result[uid];
+  if(!sm) return null;
+  return {symbol: String(sm.nomenclaturesymbol || sm.name || sym).toUpperCase(), uid: String(uid), name: sm.name || sym,
+    nomenclature_name: sm.nomenclaturename || sm.description || "", chromosome: sm.chromosome || "",
+    map_location: sm.maplocation || "", summary: sm.summary || "", aliases: sm.otheraliases || "",
+    mim: (sm.mim || []).join("; "), ncbi_url: `https://www.ncbi.nlm.nih.gov/gene/${uid}`};
+}
+async function apiGenomicsGene(sym){
+  sym = String(sym || "").trim().toUpperCase();
+  if(!sym) return [404, {error: "Missing gene symbol"}];
+  const d = await load("genomics/genes.json").catch(() => ({rows: []}));
+  let g = (d.rows || []).find(r => r.symbol === sym);
+  if(g) g = {...g, ncbi_url: `https://www.ncbi.nlm.nih.gov/gene/${g.uid}`};
+  else g = await liveNcbiGene(sym).catch(() => null);
+  if(!g) return [404, {error: "Gene not found"}];
+  const [pgx, cv] = await Promise.all([apiGenomicsPgx(new URLSearchParams({gene: sym, limit: 100})), apiGenomicsClinvar(new URLSearchParams({gene: sym, live: "1", limit: 25}))]);
+  return {...g, pgx: pgx.rows || [], clinvar: cv.rows || []};
+}
+async function apiGenomicsClinvar(p){
+  const d = await load("genomics/clinvar.json").catch(() => ({total: 0, rows: [], links: {}}));
+  const q = (p.get("q") || "").trim(), gene = (p.get("gene") || "").trim().toUpperCase(), cid = p.get("cond_id") || "", sig = (p.get("sig") || "").toLowerCase();
+  const byUid = new Map((d.rows || []).map(r => [r.uid, r]));
+  if(gene && d.links && d.links["gene:" + gene]) return {total: d.links["gene:" + gene].length, live: false, rows: d.links["gene:" + gene].map(u => byUid.get(u)).filter(Boolean)};
+  if(cid && d.links && d.links["condition:" + cid]) return {total: d.links["condition:" + cid].length, live: false, rows: d.links["condition:" + cid].map(u => byUid.get(u)).filter(Boolean)};
+  if((gene || q) && p.get("live") === "1"){
+    try {
+      const term = gene ? `${gene}[Gene Name] AND ("pathogenic"[Clinical Significance] OR "drug response"[Clinical Significance])` : q;
+      const s = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?" + new URLSearchParams({db: "clinvar", term, retmax: 15, retmode: "json"})));
+      const res = s.esearchresult || {}, uids = (res.idlist || []).map(String);
+      if(uids.length){
+        const sm = JSON.parse(await ncbiFetchText("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?" + new URLSearchParams({db: "clinvar", id: uids.join(","), retmode: "json"}))).result || {};
+        const rows = uids.map(u => sm[u]).filter(v => v && v.title).map(v => {
+          const gc = v.germline_classification || {}, loc = ((v.variation_set || [])[0] && (v.variation_set[0].variation_loc || [])[0]) || {};
+          return {uid: String(v.uid), accession: v.accession, title: v.title, clinical_significance: gc.description || "",
+            genes: (v.genes || []).map(x => x.symbol), traits: (gc.trait_set || []).map(t => t.trait_name).filter(t => t && t !== "not specified"),
+            consequence: (v.molecular_consequence_list || []).join(", "), chr: loc.chr || "", band: loc.band || "",
+            ncbi_url: `https://www.ncbi.nlm.nih.gov/clinvar/variation/${v.uid}/`};
+        });
+        return {total: +(res.count || rows.length), live: true, rows};
+      }
+    } catch(e){}
+  }
+  let rows = d.rows || [];
+  if(gene) rows = rows.filter(r => (r.genes || []).includes(gene));
+  if(sig) rows = rows.filter(r => (r.clinical_significance || "").toLowerCase().includes(sig));
+  if(q) rows = rows.filter(r => [r.title, r.accession, JSON.stringify(r.genes), JSON.stringify(r.traits)].some(v => (v || "").toLowerCase().includes(q.toLowerCase())));
+  return {total: rows.length, live: false, rows: rows.slice(0, 100)};
+}
+
+// ------------------------------------------------------------------ Wave 3 Genomics (Open Targets, DGIdb, Reactome, LINCS)
+async function apiGenomicsTargets(p){
+  const key = (p.get("key") || "").trim(), ch = (p.get("chembl") || "").trim().toUpperCase(), name = (p.get("name") || "").trim();
+  const cached = await load("genomics/targets.json").catch(() => ({open_targets: {}, dgidb: {}, reactome: {}}));
+  let ot = (ch && cached.open_targets && cached.open_targets[ch]) || null;
+  let dg = (key && cached.dgidb && cached.dgidb[key]) || null;
+  let re_list = (key && cached.reactome && cached.reactome[key]) || null;
+  const fetches = [];
+  if(!ot && ch.startsWith("CHEMBL")){
+    fetches.push(realFetch("https://api.platform.opentargets.org/api/v4/graphql", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: `{ drug(chemblId: "${ch}") { id name maximumClinicalStage mechanismsOfAction { rows { actionType mechanismOfAction targets { id approvedSymbol approvedName } } } indications { count rows { disease { id name } maxClinicalStage } } } }`})
+    }).then(r => r.json()).then(j => {
+      const d = j && j.data && j.data.drug;
+      if(d) ot = {chembl_id: ch, name: d.name, max_stage: d.maximumClinicalStage || "",
+        moa: ((d.mechanismsOfAction && d.mechanismsOfAction.rows) || []).map(r => ({action_type: r.actionType || "", mechanism: r.mechanismOfAction || "",
+          targets: (r.targets || []).map(t => ({id: t.id, symbol: t.approvedSymbol, name: t.approvedName}))})),
+        indications: (((d.indications && d.indications.rows) || []).slice(0, 20)).map(r => ({disease: (r.disease && r.disease.name) || "", stage: r.maxClinicalStage || ""}))};
+    }).catch(() => {}));
+  }
+  if(!dg && name.length >= 3){
+    const safeNm = name.toLowerCase().replace(/"/g, "");
+    fetches.push(realFetch("https://dgidb.org/api/graphql", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: `{ drugs(names: ["${safeNm}"]) { nodes { interactions { gene { name } interactionScore interactionTypes { type } sources { sourceDbName } } } } }`})
+    }).then(r => r.json()).then(j => {
+      const nodes = (j && j.data && j.data.drugs && j.data.drugs.nodes) || [], seen = new Set(), out = [];
+      for(const nd of nodes) for(const it of (nd.interactions || [])){
+        const gsym = it.gene && it.gene.name && it.gene.name.toUpperCase();
+        if(!gsym || seen.has(gsym)) continue; seen.add(gsym);
+        out.push({gene: gsym, score: +(it.interactionScore || 0).toFixed(3),
+          types: (it.interactionTypes || []).map(x => x.type).filter(Boolean),
+          sources: (it.sources || []).map(x => x.sourceDbName).filter(Boolean).slice(0, 5)});
+      }
+      dg = out.sort((a, b) => b.score - a.score).slice(0, 25);
+    }).catch(() => { dg = []; }));
+  }
+  if(!re_list && name.length >= 3){
+    fetches.push(apiGenomicsReactome(name).then(r => { re_list = r.rows || []; }).catch(() => { re_list = []; }));
+  }
+  if(fetches.length) await Promise.all(fetches);
+  const enc = encodeURIComponent(name);
+  const lincs = name ? [
+    {name: "CLUE / L1000 Portal", url: `https://clue.io/command?q=${enc}`},
+    {name: "L1000FWD Cellular Explorer", url: `https://maayanlab.cloud/L1000FWD/vanilla/index?search=${enc}`},
+    {name: "SigCom LINCS Search", url: `https://maayanlab.cloud/sigcom-lincs/#/SignatureSearch/Metadata?search=${enc}`}
+  ] : [];
+  return {key, chembl_id: ch, name, open_targets: ot, dgidb: dg || [], reactome: re_list || [], lincs};
+}
+async function apiGenomicsReactome(sym){
+  sym = (sym || "").trim();
+  if(!sym) return {rows: []};
+  const cached = await load("genomics/targets.json").catch(() => ({reactome: {}}));
+  const hit = cached.reactome && cached.reactome["gene:" + sym.toUpperCase()];
+  if(hit) return {rows: hit};
+  try {
+    const r = await realFetch("https://reactome.org/ContentService/search/query?" + new URLSearchParams({query: sym, species: "Homo sapiens", types: "Pathway", cluster: "true"}));
+    const j = await r.json(), seen = new Set(), out = [];
+    for(const g of (j.results || [])) for(const e of (g.entries || [])){
+      const sid = e.stId || e.id, nm = String(e.name || "").replace(/<[^>]+>/g, "");
+      if(!sid || !nm || seen.has(sid)) continue; seen.add(sid);
+      out.push({st_id: sid, name: nm, url: `https://reactome.org/PathwayBrowser/#/${sid}`});
+      if(out.length >= 15) return {rows: out};
+    }
+    return {rows: out};
+  } catch(e){ return {rows: []}; }
+}
+
+// ------------------------------------------------------------------ Waves 4-5 Genomics (BioStudies, GXA, GTEx, gnomAD, GWAS, TCGA, Ensembl, UCSC)
+async function apiGenomicsAtlas(p){
+  const d = await load("genomics/gxa.json").catch(() => ({all_total: 0, total: 0, types: [], rows: []}));
+  const q = (p.get("q") || "").trim().toLowerCase(), t = p.get("type") || "", lim = +(p.get("limit") || 120);
+  let rows = d.rows || [];
+  if(t) rows = rows.filter(r => r.exp_type === t);
+  if(q) rows = rows.filter(r => [r.accession, r.description, JSON.stringify(r.factors || [])].some(v => (v || "").toLowerCase().includes(q)));
+  return {...d, total: rows.length, rows: rows.slice(0, lim)};
+}
+async function apiGenomicsTcga(p){
+  const d = await load("genomics/tcga.json").catch(() => ({total: 0, rows: []}));
+  const q = (p.get("q") || "").trim().toLowerCase(), lim = +(p.get("limit") || 50);
+  const rows = (d.rows || []).filter(r => !q || [r.project_id, r.name, r.primary_site, JSON.stringify(r.disease_types || [])].some(v => (v || "").toLowerCase().includes(q)));
+  return {total: rows.length, rows: rows.slice(0, lim)};
+}
+async function apiGenomicsBiostudies(q){
+  const t = (q || "").trim();
+  if(t.length < 3) return {total: 0, rows: []};
+  try {
+    const r = await realFetch("https://www.ebi.ac.uk/biostudies/api/v1/search?" + new URLSearchParams({collection: "arrayexpress", query: t, pageSize: 12}));
+    const j = await r.json();
+    return {total: +(j.totalHits || 0), rows: (j.hits || []).map(h => ({accession: h.accession, title: h.title || "", author: h.author || "", release_date: h.release_date || "", url: `https://www.ebi.ac.uk/biostudies/arrayexpress/studies/${h.accession}`}))};
+  } catch(e){ return {total: 0, rows: []}; }
+}
+async function apiGenomicsGwas(q){
+  const t = (q || "").trim();
+  if(t.length < 3) return {total: 0, rows: []};
+  try {
+    let assocs = [];
+    for(const param of ["efoTrait", "diseaseTrait"]){
+      const r = await realFetch("https://www.ebi.ac.uk/gwas/rest/api/v2/associations?" + new URLSearchParams({[param]: t.toLowerCase(), size: 10})).catch(() => null);
+      const j = r && r.ok ? await r.json().catch(() => null) : null;
+      assocs = (j && j._embedded && j._embedded.associations) || [];
+      if(assocs.length) break;
+    }
+    const rows = assocs.map(a => ({
+      accession: a.accession_id || "",
+      snp_allele: (a.snp_allele || []).map(s => typeof s === "object" && s ? `${s.rs_id || ""}${s.effect_allele ? "-" + s.effect_allele : ""}` : String(s)).filter(Boolean).join(", "),
+      genes: (a.mapped_genes || []).map(g => typeof g === "object" && g ? (g.geneName || "") : String(g)).filter(Boolean),
+      reported_trait: Array.isArray(a.reported_trait) ? a.reported_trait.join(", ") : (a.reported_trait || ""),
+      pvalue: a.pvalue_mantissa != null ? `${a.pvalue_mantissa}e${a.pvalue_exponent}` : String(a.p_value || ""),
+      url: a.accession_id ? `https://www.ebi.ac.uk/gwas/studies/${a.accession_id}` : "https://www.ebi.ac.uk/gwas/"
+    }));
+    return {total: rows.length, query: t, rows};
+  } catch(e){ return {total: 0, rows: []}; }
+}
+async function apiGenomicsGeneProfile(sym){
+  sym = (sym || "").trim().toUpperCase();
+  if(!sym) return [404, {error: "Missing gene symbol"}];
+  const profs = await load("genomics/gene_profiles.json").catch(() => ({}));
+  let prof = profs[sym] || null;
+  if(!prof){
+    let ensId = "", gn = null, gtex = [], pos = sym;
+    await Promise.all([
+      realFetch(`https://rest.ensembl.org/xrefs/symbol/homo_sapiens/${encodeURIComponent(sym)}?content-type=application/json`).then(r => r.json()).then(a => {
+        const hit = Array.isArray(a) && a.find(x => String(x.id || "").startsWith("ENSG"));
+        if(hit) ensId = hit.id;
+      }).catch(() => {}),
+      realFetch("https://gnomad.broadinstitute.org/api", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({query: `{ gene(gene_symbol: "${sym}", reference_genome: GRCh38) { gene_id symbol chrom start stop gnomad_constraint { pLI oe_lof oe_lof_upper lof_z mis_z } } }`})
+      }).then(r => r.json()).then(j => {
+        const g = j && j.data && j.data.gene;
+        if(g){ ensId = ensId || g.gene_id; gn = {gene_id: g.gene_id, chrom: g.chrom, start: g.start, stop: g.stop, constraint: g.gnomad_constraint || {}}; pos = `chr${g.chrom}:${g.start}-${g.stop}`; }
+      }).catch(() => {}),
+      realFetch(`https://gtexportal.org/api/v2/reference/gene?geneId=${encodeURIComponent(sym)}&format=json`).then(r => r.json()).then(ref => {
+        const gid = ref && ref.data && ref.data[0] && ref.data[0].gencodeId;
+        if(!gid) return;
+        return realFetch(`https://gtexportal.org/api/v2/expression/medianGeneExpression?gencodeId=${encodeURIComponent(gid)}&datasetId=gtex_v8&format=json`).then(r => r.json()).then(m => {
+          gtex = (m.data || []).map(x => ({tissue: String(x.tissueSiteDetailId || "").replace(/_/g, " "), tpm: +Number(x.median || 0).toFixed(2)})).sort((a, b) => b.tpm - a.tpm).slice(0, 12);
+        });
+      }).catch(() => {})
+    ]);
+    prof = {symbol: sym, ensembl_id: ensId, gnomad: gn, gtex, ucsc: {position: pos, url: `https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${encodeURIComponent(pos)}`}};
+  }
+  return {...prof,
+    ensembl_url: `https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${prof.ensembl_id || sym}`,
+    vep_url: "https://www.ensembl.org/Homo_sapiens/Tools/VEP",
+    gnomad_url: `https://gnomad.broadinstitute.org/gene/${prof.ensembl_id || sym}?dataset=gnomad_r4`,
+    gtex_url: `https://gtexportal.org/home/gene/${sym}`,
+    encode_url: `https://www.encodeproject.org/search/?type=Experiment&searchTerm=${sym}`
+  };
+}
+
 // ------------------------------------------------------------------ router
 const NO_SERVER = "This online copy is read-only and has no server behind it";
 const answers = {
@@ -530,6 +994,47 @@ const answers = {
   "/api/clinical/ontology/crosswalk": p => load(`clinical/crosswalk/${p.get("id") || ""}.json`).catch(() => [404, {error: "Crosswalk not found"}]),
   "/api/clinical/ontology/lookup": p => apiOntologyLookup(p.get("code") || ""),
   "/api/clinical/ontology/search": p => apiOntologySearch(p.get("q") || ""),
+  "/api/geo/stats": () => load("geo/summary.json").catch(() => ({ready: false, records: 0, featured: []})),
+  "/api/geo/search": p => apiGeoSearch(p),
+  "/api/geo/record": p => apiGeoRecord(p.get("acc") || ""),
+  "/api/geo/ingredient": p => apiGeoEntity("ingredient", p.get("key") || "", p.get("live") === "1"),
+  "/api/geo/condition": p => apiGeoEntity("condition", p.get("id") || "", p.get("live") === "1"),
+  "/api/genomics/pgx": p => apiGenomicsPgx(p),
+  "/api/genomics/genes": p => apiGenomicsGenesList(p.get("q") || ""),
+  "/api/genomics/gene": p => apiGenomicsGene(p.get("symbol") || ""),
+  "/api/genomics/clinvar": p => apiGenomicsClinvar(p),
+  "/api/genomics/targets": p => apiGenomicsTargets(p),
+  "/api/genomics/reactome": p => apiGenomicsReactome(p.get("symbol") || ""),
+  "/api/genomics/atlas": p => apiGenomicsAtlas(p),
+  "/api/genomics/tcga": p => apiGenomicsTcga(p),
+  "/api/genomics/biostudies": p => apiGenomicsBiostudies(p.get("q") || ""),
+  "/api/genomics/gwas": p => apiGenomicsGwas(p.get("q") || ""),
+  "/api/genomics/gene-profile": p => apiGenomicsGeneProfile(p.get("symbol") || ""),
+  "/api/services/reception": p => apiServicesReception(p),
+  "/api/services/dashboards": () => load("services/dashboards.json"),
+  "/api/services/bio-inspections": p => apiServicesBioInspections(p),
+  "/api/services/gcp-inspections": p => apiServicesGcpInspections(p),
+  "/api/services/pharmacies": p => apiServicesPharmacies(p),
+  "/api/services/similars": p => apiServicesSimple("services/similars.json", p, (r, q) => {
+    const t = (q.get("q") || "").trim().toLowerCase(), dis = q.get("disease") || "", tg = q.get("th_group") || "";
+    return (!dis || r.disease === dis) && (!tg || r.th_group === tg) &&
+      (!t || [r.trade_name, r.company, r.disease, r.th_group, r.similars, r.alternatives].some(v => (v || "").toLowerCase().includes(t)));
+  }),
+  "/api/services/monographs": p => apiServicesSimple("services/monographs.json", p, (r, q) => {
+    const t = (q.get("q") || "").trim().toLowerCase(), cat = q.get("category") || "", ik = q.get("ing_key") || "";
+    return (!cat || r.category === cat) && (!ik || r.matched_ing_key === ik) &&
+      (!t || [r.scientific_name, r.arabic_name, r.category, JSON.stringify(r.details || {})].some(v => (v || "").toLowerCase().includes(t)));
+  }),
+  "/api/services/variations": p => apiServicesSimple("services/variations.json", p, (r, q) => {
+    const t = (q.get("q") || "").trim().toLowerCase(), dom = q.get("domain") || "", pr = q.get("procedure") || "";
+    return (!dom || r.domain === dom) && (!pr || r.procedure_type === pr) &&
+      (!t || [r.variation_request, r.main_group, r.variation_type, r.conditions, r.requirements].some(v => (v || "").toLowerCase().includes(t)));
+  }),
+  "/api/services/fees": p => apiServicesSimple("services/fees.json", p, (r, q) => {
+    const t = (q.get("q") || "").trim().toLowerCase(), dir = q.get("directorate") || "";
+    return (!dir || r.directorate_name === dir) &&
+      (!t || [r.service_name, r.directorate_name].some(v => (v || "").toLowerCase().includes(t)));
+  }),
   "/api/ingredient": async p => (await ingredientPage(p.get("key") || "")) || [404, {error: "No products with this ingredient"}],
   "/api/ingredients": p => apiIngredients(p.get("q") || ""),
   "/api/companies": p => apiCompanies(p.get("q") || "", p.get("by") || "applicant", p.get("type") || "", p.get("origin") || ""),

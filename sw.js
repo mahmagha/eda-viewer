@@ -2,7 +2,7 @@
 // Serves /data/... cache-first so a repeat visit or offline session doesn't re-download the 3 MB index or
 // already-opened shards, while using network-first (with cache fallback) for the app shell and landing page
 // so visitors online always receive the newest version immediately and offline launches still work.
-const VERSION = "20261128170039";
+const VERSION = "20261128214019";
 const CACHE = "eda-data-" + VERSION;
 const SHELL_URLS = ["./", "./app/", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./app/static_api.js?v=" + VERSION];
 

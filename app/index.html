@@ -272,6 +272,15 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
         <a href="#/stats" data-v="stats">Statistics</a>
         <a href="#/countries" data-v="countries">Origin</a>
         <a href="#/regulatory" data-v="regulatory">Regulatory status</a>
+        <a href="#/reception" data-v="reception">EDA Portals</a>
+        <a href="#/inspections/biological" data-v="inspections">Biological Inspection</a>
+        <a href="#/inspections/gcp" data-v="inspections">GCP Inspection</a>
+        <a href="#/similars" data-v="similars">EDA SIMILARS</a>
+        <a href="#/monograph" data-v="monograph">Herbal Monograph</a>
+        <a href="#/variations" data-v="variations">Variation Tool</a>
+        <a href="#/eda-services" data-v="eda-services">EDA Services &amp; Fees</a>
+        <a href="#/api-tool" data-v="api-tool">API Searching Tool</a>
+        <a href="#/pharmacies" data-v="pharmacies">Egyptian Pharmacies</a>
       </div></details>
       <details class="morenav"><summary>Clinical ▾</summary><div class="menu">
         <a href="#/pathways" data-v="pathways">Treatment pathways</a>
@@ -279,6 +288,9 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
         <a href="#/treats" data-v="treats">What it treats</a>
         <a href="#/compare/ingredients" data-v="cmping">Ingredient comparator</a>
         <a href="#/ontology" data-v="ontology">Coding systems</a>
+        <a href="#/geo" data-v="geo">Gene expression (GEO)</a>
+        <a href="#/pgx" data-v="pgx">Pharmacogenomics (ClinPGx)</a>
+        <a href="#/atlas" data-v="atlas">Expression Atlas &amp; TCGA</a>
       </div></details>
       <details class="morenav"><summary>More ▾</summary><div class="menu">
         <a href="#/controlled" data-v="controlled">Controlled substances</a>
@@ -357,7 +369,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261128170039"></script>
+<script src="static_api.js?v=20261128214019"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -668,7 +680,8 @@ async function showDrug(id){
       ${f.company ? ` · <a href="${coHref(f.company)}">${esc(f.company)}</a>` : ""}
       ${f.min_price!=null ? ` · from <span class="price">${money(f.min_price)}</span>` : ""}
       · found by “${esc(d.first_query)}” · ${esc(d.scraped_at)}
-      ${d.detail_url?` · <a href="${esc(d.detail_url)}" target="_blank" rel="noopener noreferrer">open on EDA site</a>`:""}</div>
+      ${d.detail_url?` · <a href="${esc(d.detail_url)}" target="_blank" rel="noopener noreferrer">open on EDA site</a>`:""}
+      · <a href="https://eservices.edaegypt.gov.eg/EDASearch/EDA_LBReleased.aspx" target="_blank" rel="noopener noreferrer" title="Official EDA portal (manual CAPTCHA lookup)">Check Released Batches on EDA ↗</a></div>
     ${d.error?`<div class="errbox">Detail page error: ${esc(d.error)}</div>`:""}
     ${companiesBlock(d, f)}
     ${d.ingredients && d.ingredients.length ? `<h3>Equivalents and alternatives</h3><div class="eq" id="eq"><p class="meta">Looking for products with the same active ingredients…</p></div>` : ""}
@@ -735,6 +748,11 @@ async function pageIngredient(key){
     ${d.key.startsWith("name:") || window.EDA_STATIC ? "" : `<h3>Reported side effects (US FDA)</h3><div id="faers"></div>`}
     ${chemSection(d)}
     ${populationSection(d)}
+    <div id="ing-gcp"></div>
+    <div id="ing-mono"></div>
+    <div id="ing-pgx"></div>
+    <div id="ing-targets"></div>
+    <div id="ing-geo"></div>
     <h3>Names used in EDA records</h3>
     <div class="chips">${d.names.map(([n,c]) => `<span class="chip">${esc(n)} <span class="n">${num(c)}</span></span>`).join("")}</div>
     ${d.co_ingredients.length ? `<h3>Most often combined with</h3><div class="chips">${d.co_ingredients.map(c =>
@@ -749,6 +767,45 @@ async function pageIngredient(key){
   });
   $("#inlist").onclick = () => showDrugList({ings:[{key:d.key, title:d.title}]});
   if($("#faers")) loadFaers(d.key);
+  if($("#ing-gcp")) get(`/api/services/gcp-inspections?ing_key=${encodeURIComponent(d.key)}&limit=50`).then(g => {
+    const box = $("#ing-gcp");
+    if(!box || !g || !g.rows || !g.rows.length) return;
+    box.innerHTML = `<h3>Clinical Trial Inspections (EDA GCP Registry)</h3>
+      <p class="meta">${num(g.rows.length)} GCP inspection record(s) involving this active ingredient (<a href="#/inspections/gcp">Full GCP Registry ›</a>).</p>
+      <div class="sub"><table><thead><tr><th>Study &amp; Phase</th><th>IMP</th><th>Sponsor &amp; Site</th><th>Decision</th><th>Date</th></tr></thead><tbody>
+      ${g.rows.map(r => `<tr><td><b>${esc(r.study_code||"")}</b> <span class="tag">${esc(r.study_phase||"")}</span></td>
+        <td>${esc(r.imp_name||"")}<div class="meta">${esc(r.imp_type||"")}</div></td>
+        <td>${r.matched_sponsor_name ? `<a href="${coLink(r.matched_sponsor_name, r.matched_sponsor_role)}">${esc(r.sponsor||"")}</a>` : esc(r.sponsor||"")}
+          <div class="meta">${esc(r.inspected_site||"")}</div></td>
+        <td><span class="tag ${r.regulatory_decision==="Comply"?"ok":r.regulatory_decision==="Resumption"?"warn":"err"}">${esc(r.regulatory_decision||"—")}</span></td>
+        <td class="meta">${esc(r.inspection_date||"")}</td></tr>`).join("")}</tbody></table></div>`;
+  }).catch(() => {});
+  if($("#ing-mono")) get(`/api/services/monographs?ing_key=${encodeURIComponent(d.key)}&limit=10`).then(m => {
+    const box = $("#ing-mono");
+    if(!box || !m || !m.rows || !m.rows.length) return;
+    box.innerHTML = `<h3>Egyptian Herbal Monograph (EDA)</h3>
+      <p class="meta">Matched ${num(m.rows.length)} monograph entry(ies) from the official <a href="#/monograph">EDA Herbal Monograph Portal</a>.</p>
+      ${m.rows.map(r => `<details class="ph" open><summary>${esc(r.scientific_name||"")}${r.arabic_name ? " · " + esc(r.arabic_name) : ""} (${esc(r.category||"")})</summary>
+        ${Object.entries(r.details || {}).map(([k, v]) => `<div class="it"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("") || `<p class="meta">Botanical index entry (#${esc(r.mono_code || "")}).</p>`}
+      </details>`).join("")}`;
+  }).catch(() => {});
+  if($("#ing-geo")) loadGeoEntity("ingredient", d.key, d.title, "#ing-geo");
+  if($("#ing-targets")) loadIngTargets(d);
+  if($("#ing-pgx")) get(`/api/genomics/pgx?ing_key=${encodeURIComponent(d.key)}&limit=40`).then(p => {
+    const box = $("#ing-pgx");
+    if(!box || !p || !p.rows || !p.rows.length) return;
+    box.innerHTML = `<details class="ph" open>
+      <summary>Pharmacogenomics &amp; CPIC Guidelines (ClinPGx) (${num(p.rows.length)})</summary>
+      <p class="src">CPIC/DPWG guidelines and FDA/EMA biomarker drug labels from ClinPGx (${ext("https://www.clinpgx.org/", "ClinPGx ↗")}) · <a href="#/pgx">Explore all PGx guidelines ›</a></p>
+      <div class="sub"><table><thead><tr><th>Source</th><th>Guideline / Drug Label</th><th>Genes</th><th>Notes</th></tr></thead><tbody>
+      ${p.rows.map(r => `<tr>
+        <td><span class="tag ${r.kind==="guideline"?"ok":""}">${esc(r.source || "")}</span><div class="meta">${esc(r.kind || "")}</div></td>
+        <td><a href="${esc(r.url || "#")}" target="_blank" rel="noopener noreferrer"><b>${esc(r.name || "")}</b></a>
+          ${r.summary ? `<div class="meta">${esc(r.summary.slice(0, 180))}${r.summary.length > 180 ? "…" : ""}</div>` : ""}</td>
+        <td>${(r.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g.symbol)}">${esc(g.symbol)}</a>`).join(" ") || "—"}</td>
+        <td class="meta">${r.dosing_info ? '<span class="tag ok">dosing</span> ' : ""}${r.pediatric ? '<span class="tag">pediatric</span> ' : ""}${esc(r.biomarker_status || "")}</td>
+      </tr>`).join("")}</tbody></table></div></details>`;
+  }).catch(() => {});
   P.querySelectorAll("a[data-pop]").forEach(a => a.onclick = e => { e.preventDefault();
     showDrugList({ings:[{key:d.key, title:d.title}], pop: a.dataset.pop}); });
   $("#addcombo").onclick = () => { addCombo({key:d.key, title:d.title}); location.hash = "#/ingredients"; };
@@ -760,7 +817,7 @@ async function pageIngredients(){
   const P = $("#page");
   P.innerHTML = `<h2>Ingredients</h2>
     <p class="meta">Every active ingredient in the EDA records, grouped by compound (salts and hydrates count as their parent).
-      Open one for its identifiers and products, or pick several to find combination products.</p>
+      Open one for its identifiers and products, or pick several to find combination products · <a href="#/api-tool">EDA API Searching Tool (Looker Studio) ›</a></p>
     <div class="note" id="combo"></div>
     <div class="toolbar"><input type="search" id="iq" aria-label="Find an ingredient" placeholder="Find an ingredient: paracetamol, amoxicillin, ginkgo…" style="flex:1"></div>
     <div id="ilist"><p class="meta">Loading…</p></div>`;
@@ -836,7 +893,8 @@ function companiesBlock(d, f){
       ${f.company_group ? ` · group <a href="${grpHref(f.company_group)}">${esc(f.company_group)}</a>` : ""}
       ${f.origin ? ` · <span class="tag">${esc(f.origin)}${f.mfr_country && f.origin==="Imported" ? " from "+esc(f.mfr_country) : ""}</span>` : ""}</p>
     ${rows ? `<div class="sub"><table><thead><tr><th>Role</th><th>Company</th><th>Country</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-    ${st}${sp}`;
+    ${st}${sp}
+    <p class="meta">Official EDA verification (CAPTCHA on EDA site): ${ext("https://eservices.edaegypt.gov.eg/EDASearch/SearchLicences.aspx", "Search Licences ↗")} · ${ext("https://eservices.edaegypt.gov.eg/EDASearch/SearchInspectionLicData.aspx", "Verify GSDP Storage/Distributor Inspection ↗")}</p>`;
 }
 
 // ---------------------------------------------------------------- companies, manufacturers, groups
@@ -906,6 +964,31 @@ function portfolioHtml(d){
 async function pageCompany(name, role){
   const P = $("#page"); P.innerHTML = `<p class="meta">Loading…</p>`;
   let d; try{ d = await get(`/api/company?role=${role||"applicant"}&name=` + encodeURIComponent(name)); }catch(e){ P.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; return; }
+  const insp = await get(`/api/services/bio-inspections?company_key=` + encodeURIComponent(d.key)).catch(() => ({rows: []}));
+  const gcp = await get(`/api/services/gcp-inspections?company_key=` + encodeURIComponent(d.key)).catch(() => ({rows: []}));
+  const gcpHtml = (gcp.rows && gcp.rows.length) ? `
+    <h3>Clinical Trial GCP Inspections (EDA)</h3>
+    <p class="meta">${num(gcp.rows.length)} GCP inspection record(s) from the official <a href="#/inspections/gcp">EDA GCP Inspections Registry</a>.</p>
+    <div class="sub"><table><thead><tr><th>Study Code</th><th>IMP Name</th><th>Inspected Site &amp; CRO</th><th>Decision</th><th>Date &amp; Follow-up</th></tr></thead><tbody>
+    ${gcp.rows.map(r => `<tr>
+      <td><b>${esc(r.study_code||"")}</b><div class="meta">Phase ${esc(r.study_phase||"—")} · ${esc(r.inspection_type||"")}</div></td>
+      <td>${r.matched_ing_key ? `<a href="${ingHref(r.matched_ing_key)}">${esc(r.imp_name||"")}</a>` : esc(r.imp_name||"")}<div class="meta">${esc(r.imp_type||"")}</div></td>
+      <td>${esc(r.inspected_site||"")}<div class="meta">${esc(r.country||"")}${r.cro ? " · CRO: " + esc(r.cro) : ""}</div></td>
+      <td><span class="tag ${r.regulatory_decision==="Comply"?"ok":r.regulatory_decision==="Resumption"?"warn":"err"}">${esc(r.regulatory_decision||"—")}</span></td>
+      <td class="meta">${esc(r.inspection_date||"")}${r.follow_up_activities ? `<br>${esc(r.follow_up_activities)}` : ""}</td>
+    </tr>`).join("")}</tbody></table></div>` : "";
+  const inspHtml = (insp.rows && insp.rows.length) ? `
+    <h3>Biological / GMP Facility Inspections (EDA)</h3>
+    <p class="meta">${num(insp.rows.length)} inspection record(s) from the official <a href="#/inspections/biological">EDA Biological Inspection Portal</a>.</p>
+    <div class="sub"><table><thead><tr><th>Serial</th><th>Facility &amp; Country</th><th>Product</th><th>GMP Status</th><th>Compliance &amp; Regulatory Action</th><th>Dates</th></tr></thead><tbody>
+    ${insp.rows.map(r => `<tr>
+      <td><b>${esc(r.serial_no||"")}</b><div class="meta">${esc(r.inspection_type||"")}</div></td>
+      <td>${esc(r.company_name||"")}<div class="meta">${esc(r.country||"")}${r.address ? " · " + esc(r.address) : ""}</div></td>
+      <td>${r.product_name ? `<a href="#/list/q/${encodeURIComponent(r.product_name)}">${esc(r.product_name)}</a>` : "—"}</td>
+      <td><span class="tag ${r.gmp_status==="Valid"?"ok":r.gmp_status==="Issued"?"warn":""}">${esc(r.gmp_status||"—")}</span></td>
+      <td>${esc(r.compliance_status||"")}${r.regulatory_action ? `<div class="meta">${esc(r.regulatory_action)}</div>` : ""}</td>
+      <td class="meta">${esc(r.inspection_date||"")}${r.next_inspection_date ? `<br>Next: ${esc(r.next_inspection_date)}` : ""}</td>
+    </tr>`).join("")}</tbody></table></div>` : "";
   const other = d.role === "manufacturer" ? (d.as_applicant ? `<a href="${coHref(d.name)}">Also applicant for ${num(d.as_applicant)} products ›</a>` : "")
                                           : (d.as_manufacturer ? `<a href="#/manufacturer/${encodeURIComponent(d.name)}">Also named as manufacturer on ${num(d.as_manufacturer)} products ›</a>` : "");
   P.innerHTML = `
@@ -913,9 +996,15 @@ async function pageCompany(name, role){
       ${d.group ? `<a href="${grpHref(d.group)}">${esc(d.group)}</a> ›` : ""}</div>
     <h2>${esc(d.name)} ${pageTools(`/api/company?role=${d.role}&name=${encodeURIComponent(d.name)}`, d.name)}</h2>
     <p class="meta">${d.role === "manufacturer" ? "As manufacturer" : "As applicant (licence holder in Egypt)"} · ${other}</p>
-    <div class="toolbar"><button class="primary" id="colist">Show in drug list</button></div>
+    <div class="toolbar">
+      <button class="primary" id="colist">Show in drug list</button>
+      <a class="btn" href="https://eservices.edaegypt.gov.eg/EDASearch/SearchLicences.aspx" target="_blank" rel="noopener noreferrer" title="Manual verification on EDA site (CAPTCHA protected)">Search Licences on EDA ↗</a>
+      <a class="btn" href="https://eservices.edaegypt.gov.eg/EDASearch/SearchInspectionLicData.aspx" target="_blank" rel="noopener noreferrer" title="Manual GSDP inspection lookup on EDA site (CAPTCHA protected)">Verify GSDP Inspection on EDA ↗</a>
+    </div>
     ${portfolioHtml(d)}
     <h3>${esc(d.partner_label)}</h3>${bars(d.partners)}
+    ${inspHtml}
+    ${gcpHtml}
     <h3>Products</h3>${productTable(d.products, {company: d.role === "manufacturer"})}`;
   $("#colist").onclick = () => showDrugList(d.role === "manufacturer" ? {mfr: d.name} : {ckey: {key: d.key, name: d.name}});
 }
@@ -1422,7 +1511,9 @@ async function pageCompareIngredients(arg){
 function clinicalSubNav(on){
   const tabs = [["pathways", "#/pathways", "Treatment pathways"], ["conditions", "#/conditions", "Health topics (MedlinePlus)"],
                 ["treats", "#/treats", "What it treats"], ["compare", "#/compare/ingredients", "Ingredient comparator"],
-                ["ontology", "#/ontology", "Coding systems"]];
+                ["ontology", "#/ontology", "Coding systems"], ["geo", "#/geo", "Gene expression (GEO)"],
+                ["pgx", "#/pgx", "Pharmacogenomics (CPIC)"], ["gene", "#/gene", "NCBI Gene"], ["clinvar", "#/clinvar", "ClinVar Variants"],
+                ["atlas", "#/atlas", "Expression Atlas & TCGA"]];
   return `<div class="cmp-mode-bar" style="margin-bottom:14px">${tabs.map(([k, href, label]) =>
     `<button class="cmp-mode-btn ${k === on ? "on" : ""}" onclick="location.hash='${href}'">${label}</button>`).join("")}</div>`;
 }
@@ -1516,7 +1607,9 @@ async function pagePathway(id){
     ${targetsHtml}
     <h3>Steps</h3>${stepsHtml}
     ${spRows.length ? `<h3>Special populations</h3><div class="panel" style="padding:14px;margin-bottom:16px">${spRows.map(([k, l]) => `<p style="margin:4px 0"><b>${l}:</b> ${esc(sp[k])}</p>`).join("")}</div>` : ""}
-    ${p.monitoring ? `<h3>Monitoring</h3><div class="panel" style="padding:14px;margin-bottom:16px"><p style="margin:0">${esc(p.monitoring)}</p></div>` : ""}`;
+    ${p.monitoring ? `<h3>Monitoring</h3><div class="panel" style="padding:14px;margin-bottom:16px"><p style="margin:0">${esc(p.monitoring)}</p></div>` : ""}
+    <h3>Functional genomics research (NCBI GEO)</h3>
+    <p class="meta">Explore human expression cohorts &amp; transcriptomic datasets for <a href="#/geo?q=${encodeURIComponent(p.title)}&org=Homo+sapiens">${esc(p.title)} on NCBI GEO ›</a></p>`;
 }
 
 async function pageConditions(filter){
@@ -1617,7 +1710,56 @@ async function pageCondition(id){
       the text may say the medicine treats it, causes it, or is used despite it. Read the excerpt.</p>
     ${ings ? `<div class="sub"><table><thead><tr><th>Ingredient</th><th>Excerpt</th><th class="num">Egyptian products</th><th></th></tr></thead><tbody>${ings}</tbody></table></div>`
            : `<p class="meta">None found.</p>`}
+    <div id="cond-geo"></div>
+    <div id="cond-cv"></div>
+    <div id="cond-gwas"></div>
+    <div id="cond-atlas"></div>
     ${crosswalkHtml(d)}`;
+  if($("#cond-geo")) loadGeoEntity("condition", d.id, d.title, "#cond-geo");
+  if($("#cond-cv")) get(`/api/genomics/clinvar?cond_id=${encodeURIComponent(d.id)}&limit=10`).then(cv => {
+    const box = $("#cond-cv");
+    if(!box || !cv || !cv.rows || !cv.rows.length) return;
+    box.innerHTML = `<details class="ph" open><summary>Clinically Significant Genomic Variants (NCBI ClinVar) (${num(cv.rows.length)})</summary>
+      <p class="src">Human genomic variant records from ${ext("https://www.ncbi.nlm.nih.gov/clinvar/", "NCBI ClinVar ↗")} (<a href="#/clinvar">Open ClinVar Browser ›</a>).</p>
+      <div class="sub"><table><thead><tr><th>Variation</th><th>Genes</th><th>Significance</th><th>Location</th></tr></thead><tbody>
+      ${cv.rows.map(v => `<tr>
+        <td>${ext(v.ncbi_url, v.accession || v.uid)}<div class="meta">${esc(v.title || "")}</div></td>
+        <td>${(v.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g)}">${esc(g)}</a>`).join(" ") || "—"}</td>
+        <td><span class="tag ${/pathogenic/i.test(v.clinical_significance)?"err":/drug/i.test(v.clinical_significance)?"warn":"ok"}">${esc(v.clinical_significance || "—")}</span></td>
+        <td class="meta">${v.chr ? "chr" + esc(v.chr) : ""} ${esc(v.band || "")}</td>
+      </tr>`).join("")}</tbody></table></div></details>`;
+  }).catch(() => {});
+  if($("#cond-gwas")) get(`/api/genomics/gwas?q=${encodeURIComponent(d.title)}&limit=10`).then(gw => {
+    const box = $("#cond-gwas");
+    if(!box || !gw || !gw.rows || !gw.rows.length) return;
+    box.innerHTML = `<details class="ph"><summary>Genome-Wide SNP Associations (NHGRI-EBI GWAS Catalog) (${num(gw.rows.length)})</summary>
+      <p class="src">Genome-wide SNP–trait susceptibility variants from ${ext("https://www.ebi.ac.uk/gwas/", "GWAS Catalog ↗")}.</p>
+      <div class="sub"><table><thead><tr><th>SNP / Risk Allele</th><th>Mapped Genes</th><th>Trait</th><th>p-value</th><th>Study</th></tr></thead><tbody>
+      ${gw.rows.map(r => `<tr>
+        <td><b>${esc(r.snp_allele || "—")}</b></td>
+        <td>${(r.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g)}">${esc(g)}</a>`).join(" ") || "—"}</td>
+        <td class="meta">${esc(r.reported_trait || "")}</td>
+        <td>${esc(r.pvalue || "")}</td>
+        <td>${r.accession ? ext(r.url, r.accession + " ↗") : "—"}</td>
+      </tr>`).join("")}</tbody></table></div></details>`;
+  }).catch(() => {});
+  if($("#cond-atlas")) Promise.all([
+    get(`/api/genomics/atlas?q=${encodeURIComponent(d.title)}&limit=6`).catch(() => ({rows: []})),
+    /cancer|tumor|carcinoma|leukemia|lymphoma|melanoma|sarcoma|myeloma/i.test(d.title + " " + (d.groups || []).join(" "))
+      ? get(`/api/genomics/tcga?q=${encodeURIComponent(d.title.split(/\s+/)[0])}&limit=6`).catch(() => ({rows: []}))
+      : Promise.resolve({rows: []})
+  ]).then(([gx, tc]) => {
+    const box = $("#cond-atlas");
+    if(!box || ((!gx.rows || !gx.rows.length) && (!tc.rows || !tc.rows.length))) return;
+    box.innerHTML = `<details class="ph"><summary>Human Atlas &amp; Cancer Cohorts (Expression Atlas · TCGA)</summary>
+      ${gx.rows && gx.rows.length ? `<h4>EMBL-EBI Expression Atlas (${num(gx.total)} matching studies)</h4>
+        <div class="sub"><table><thead><tr><th>Accession</th><th>Description</th><th>Type</th></tr></thead><tbody>
+        ${gx.rows.map(e => `<tr><td>${ext(e.url, e.accession + " ↗")}</td><td>${esc(e.description || "")}</td><td class="meta">${esc(e.exp_type || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${tc.rows && tc.rows.length ? `<h4>NCI GDC / TCGA Cancer Cohorts</h4>
+        <div class="sub"><table><thead><tr><th>Project</th><th>Name &amp; Site</th><th class="num">Cases</th></tr></thead><tbody>
+        ${tc.rows.map(c => `<tr><td>${ext(c.url, c.project_id + " ↗")}</td><td><b>${esc(c.name)}</b><div class="meta">${esc(c.primary_site || "")}</div></td><td class="num">${num(c.case_count)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    </details>`;
+  }).catch(() => {});
 }
 
 // ---------------------------------------------------------------- multi-axial ontology & coding systems
@@ -1912,7 +2054,7 @@ async function pageMarket(type){
       ${cols.map(c => `<td class="${c[2]||""}">${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   P.innerHTML = `<h2>Market and supply ${pageTools("/api/market?type=" + encodeURIComponent(type||""), "market_supply")}</h2>
     <p class="meta">Active ingredients in products with a valid licence. Companies in the same corporate group count as one supplier.
-      Essential medicines (WHO list) are listed first. No prices are used.</p>
+      Essential medicines (WHO list) are listed first. No prices are used · <a href="#/api-tool">EDA API Searching Tool ›</a> · <a href="#/inspections/biological">Biological Facility Inspections ›</a></p>
     <div class="tabs">${["", ...["human","veterinary","biological","herbal"]].map(t => `<a class="btn ${t === (type||"") ? "primary" : ""}" href="#/market/${t}">${t || "All medicines"}</a>`).join("")}</div>
     <div class="tiles">${tile(num(d.ingredients), "active ingredients")}${tile(num(d.single_source_total), "with a single supplier")}
       ${tile(num(d.import_only_total), "imported only (no local manufacturer)")}${tile(num(d.not_marketed_total), "product groups registered but none marketed")}</div>
@@ -2200,6 +2342,22 @@ Object.assign(AR, {
   "All classified antibiotics and combinations": "كل المضادات والتركيبات المصنفة", "Withdrawn in at least one country": "مسحوب في دولة واحدة على الأقل",
   "Boxed warning": "تحذير مؤطر", "Most similar registered ingredients": "أكثر المواد المسجلة تشابهًا", "formula (main component)": "الصيغة (المكون الرئيسي)",
   "molecular weight": "الوزن الجزيئي", "Lipinski rule of five": "قاعدة ليبينسكي الخماسية", "passes": "مستوفاة",
+  "EDA Portals": "بوابات الهيئة", "EDA Reception": "استقبال هيئة الدواء", "Open form ↗": "فتح النموذج ↗",
+  "All administrations": "كل الإدارات المركزية", "Central Administration": "الإدارة المركزية", "Schedule": "المواعيد",
+  "API Searching Tool": "أداة البحث عن المواد الفعالة", "Egyptian Pharmacies": "الصيدليات المصرية",
+  "Open in Looker Studio ↗": "فتح في Looker Studio ↗", "Abroad status": "الوضع بالخارج",
+  "Biological Inspection": "تفتيش المستحضرات الحيوية", "All countries": "كل الدول", "All statuses": "كل الحالات",
+  "GMP Status": "حالة شهادة GMP", "Compliance & Regulatory Action": "الامتثال والإجراء التنظيمي",
+  "GCP Inspection": "تفتيش الممارسات السريرية (GCP)", "All decisions": "كل القرارات", "All phases": "كل المراحل",
+  "All IMP types": "كل أنواع المستحضرات", "Study Code": "رمز الدراسة", "Sponsor": "الراعي",
+  "All governorates": "كل المحافظات", "All compliances": "كل حالات الامتثال", "License Number": "رقم الترخيص",
+  "Check Released Batches on EDA ↗": "التحقق من التشغيلات المفرج عنها بالهيئة ↗",
+  "Search Licences on EDA ↗": "البحث في التراخيص بالهيئة ↗",
+  "Verify GSDP Inspection on EDA ↗": "التحقق من تفتيش التخزين والتوزيع GSDP ↗",
+  "Gene expression (GEO)": "التعبير الجيني (GEO)", "Functional genomics research (NCBI GEO)": "أبحاث الجينوم الوظيفي (NCBI GEO)",
+  "Explore": "استعراض", "Summary": "الملخص", "Overall design": "التصميم العام للدراسة",
+  "Pharmacogenomics (ClinPGx)": "علم الصيدلة الجيني (ClinPGx)", "Pharmacogenomics & Genes": "الصيدلة الجينية والجينات",
+  "ClinVar Variants": "متغيرات ClinVar", "NCBI Gene": "جينات NCBI",
 });
 const AR_PH = {  // placeholders
   "Search any field: name, reg no, ingredient, company… (Arabic works too)": "ابحث في أي حقل: الاسم، رقم التسجيل، المادة، الشركة…",
@@ -2342,6 +2500,12 @@ async function pageRegulatory(){
   const P = $("#page"); P.innerHTML = `<p class="meta">Loading…</p>`;
   const d = await get("/api/regulatory");
   P.innerHTML = `<h2>Regulatory status abroad ${pageTools("/api/regulatory", "regulatory_status")}</h2>
+    ${edaSubNav("regulatory")}
+    <div class="note"><b>Official EDA CAPTCHA-Protected Portals (Manual Verification Only):</b>
+      ${ext("https://eservices.edaegypt.gov.eg/EDASearch/EDA_LBReleased.aspx", "Check Released Batches on EDA ↗")} ·
+      ${ext("https://eservices.edaegypt.gov.eg/EDASearch/SearchLicences.aspx", "Search Licences on EDA ↗")} ·
+      ${ext("https://eservices.edaegypt.gov.eg/EDASearch/SearchInspectionLicData.aspx", "GSDP Storage / Distributor Inspection ↗")}
+    </div>
     <p class="meta">How the active ingredients registered in Egypt are treated elsewhere: withdrawals (ChEMBL drug warnings),
       boxed warnings (ChEMBL), and whether PubChem holds a Drugs@FDA or EMA record. Checked for ${num(d.checked)} ingredients so far.</p>
     <div class="tiles">${tile(num(d.withdrawn.length), "ingredients withdrawn in at least one country")}
@@ -2468,6 +2632,787 @@ async function pageChanges(since){
   };
 }
 
+async function loadGeoEntity(kind, id, label, sel, live){
+  const box = $(sel);
+  if(!box) return;
+  box.innerHTML = `<details class="ph" open><summary>Gene expression &amp; transcriptomics studies (NCBI GEO)</summary><p class="meta">Loading NCBI GEO datasets…</p></details>`;
+  const param = kind === "condition" ? `id=${encodeURIComponent(id)}` : `key=${encodeURIComponent(id)}`;
+  try {
+    const d = await get(`/api/geo/${kind}?${param}${live ? "&live=1" : ""}`);
+    const rows = d.rows || [];
+    const srchHref = `#/geo?q=${encodeURIComponent(d.query_term || label)}${kind === "condition" ? "&org=Homo+sapiens" : ""}`;
+    box.innerHTML = `<details class="ph" ${rows.length ? "open" : ""}>
+      <summary>Gene expression &amp; transcriptomics studies (NCBI GEO) ${rows.length ? `(${num(d.total)} matched)` : ""}</summary>
+      <p class="src">Experimental GEO datasets (preclinical &amp; human cohorts, not prescribing advice) · Query: <code>${esc(d.query_term || label)}</code>${d.match_scope ? ` (matched in ${esc(d.match_scope)})` : ""} · <a href="${srchHref}">Search in GEO Explorer ›</a> · <a href="#" id="${kind}-geo-ref">Refresh from NCBI</a></p>
+      ${rows.length ? `<div class="sub"><table><thead><tr><th>Accession</th><th>Title</th><th>Organism &amp; Type</th><th class="num">Samples</th><th>Links</th></tr></thead><tbody>
+        ${rows.map(r => `<tr>
+          <td><a href="#/geo/${esc(r.accession)}"><b>${esc(r.accession)}</b></a><div class="meta">${esc(r.pdat || "")}</div></td>
+          <td>${esc(r.title || "")}<div class="meta">${esc((r.summary || "").slice(0, 160))}${(r.summary || "").length > 160 ? "…" : ""}</div></td>
+          <td><span class="tag ${r.taxon && r.taxon.includes("Homo sapiens") ? "ok" : ""}">${esc(r.taxon || "—")}</span><div class="meta">${esc(r.gdstype || "")}</div></td>
+          <td class="num">${num(r.n_samples || 0)}</td>
+          <td class="meta">${ext(r.ncbi_url, "NCBI ↗")}${r.geo2r_url ? "<br>" + ext(r.geo2r_url, "GEO2R ↗") : ""}${r.ftplink ? "<br>" + ext(r.ftplink, "Files ↗") : ""}</td>
+        </tr>`).join("")}</tbody></table></div>` : `<p class="meta">No cached GEO datasets yet. Click "Refresh from NCBI" or open GEO Explorer.</p>`}
+    </details>`;
+    const rb = $("#" + kind + "-geo-ref");
+    if(rb) rb.onclick = e => { e.preventDefault(); loadGeoEntity(kind, id, label, sel, true); };
+  } catch(e){
+    box.innerHTML = `<p class="meta">Could not load GEO datasets: ${esc(e.message)}</p>`;
+  }
+}
+
+async function pageGeo(arg){
+  const P = $("#page");
+  const cleanArg = (arg || "").trim();
+  const accMatch = cleanArg.match(/^((?:GSE|GDS|GPL|GSM)\d+)$/i);
+  if(accMatch){
+    const acc = accMatch[1].toUpperCase();
+    P.innerHTML = `<p class="meta">Loading GEO accession ${esc(acc)}…</p>`;
+    let r;
+    try { r = await get("/api/geo/record?acc=" + encodeURIComponent(acc)); }
+    catch(e){ P.innerHTML = `<h2>${esc(acc)}</h2><p><a href="#/geo">← Back to GEO Explorer</a></p><div class="errbox">${esc(e.message)}</div>`; return; }
+    const samples = r.samples || [];
+    const rel = (r.related_ingredients || []).map(x => `<a class="chip" href="${ingHref(x.key)}">${esc(x.title)} <span class="n">${num(x.drug_count)}</span></a>`).join(" ");
+    P.innerHTML = `
+      <p><a href="#/geo">← All NCBI GEO datasets</a></p>
+      <h2>${esc(r.accession)} <span class="tag">${esc(r.entry_type || "")}</span> ${r.taxon ? `<span class="tag ${r.taxon.includes("Homo sapiens") ? "ok" : ""}">${esc(r.taxon)}</span>` : ""}</h2>
+      <p style="font-size:15px;font-weight:600">${esc(r.title || "")}</p>
+      <div class="toolbar">
+        <a class="btn primary" href="${esc(r.ncbi_url)}" target="_blank" rel="noopener noreferrer">Open on NCBI GEO ↗</a>
+        ${r.geo2r_url ? `<a class="btn" href="${esc(r.geo2r_url)}" target="_blank" rel="noopener noreferrer">Analyze with GEO2R ↗</a>` : ""}
+        ${r.ftplink ? `<a class="btn" href="${esc(r.ftplink)}" target="_blank" rel="noopener noreferrer">Download Series / Files (HTTPS) ↗</a>` : ""}
+      </div>
+      <p class="src">Experimental transcriptomics metadata from NCBI GEO (research reference only, not clinical prescribing advice).</p>
+      <table class="kv ids"><tbody>
+        <tr><td>Entry type</td><td>${esc(r.entry_type || "")}</td></tr>
+        <tr><td>Organism</td><td>${esc(r.taxon || "—")}</td></tr>
+        <tr><td>Study type</td><td>${esc(r.gdstype || "—")}</td></tr>
+        <tr><td>Platform (GPL)</td><td>${r.gpl ? `<a href="#/geo/GPL${esc(String(r.gpl).replace(/^GPL/i,""))}">GPL${esc(String(r.gpl).replace(/^GPL/i,""))}</a>` : "—"}</td></tr>
+        <tr><td>Samples</td><td>${num(r.n_samples || 0)}</td></tr>
+        <tr><td>Publication date</td><td>${esc(r.pdat || "—")}</td></tr>
+        ${r.bioproject ? `<tr><td>BioProject</td><td>${ext("https://www.ncbi.nlm.nih.gov/bioproject/" + r.bioproject, r.bioproject)}</td></tr>` : ""}
+        ${(r.pubmedids || []).length ? `<tr><td>PubMed</td><td>${r.pubmedids.map(p => ext("https://pubmed.ncbi.nlm.nih.gov/" + p + "/", "PMID " + p)).join(" · ")}</td></tr>` : ""}
+      </tbody></table>
+      ${r.summary ? `<h3>Summary</h3><div class="panel" style="padding:12px">${esc(r.summary)}</div>` : ""}
+      ${r.overall_design ? `<h3>Overall design / protocol</h3><div class="panel" style="padding:12px;white-space:pre-line">${esc(r.overall_design)}</div>` : ""}
+      ${(r.suppl || []).length ? `<h3>Supplementary files</h3><div class="chips">${r.suppl.map(u => `<span class="chip">${ext(u, u.split("/").pop() || u)}</span>`).join(" ")}</div>` : ""}
+      ${rel ? `<h3>Related in Egypt drug register</h3><div class="chips">${rel}</div>` : ""}
+      ${samples.length ? `<h3>Samples (${num(r.n_samples || samples.length)})</h3><div class="sub"><table><thead><tr><th>GSM</th><th>Sample Title</th></tr></thead><tbody>
+        ${samples.slice(0, 100).map(s => `<tr><td><a href="#/geo/${esc(s.accession)}">${esc(s.accession)}</a></td><td>${esc(s.title || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+    return;
+  }
+
+  P.innerHTML = `<p class="meta">Loading NCBI GEO Explorer…</p>`;
+  const q = hashParam(cleanArg, "q"), et = hashParam(cleanArg, "type"), org = hashParam(cleanArg, "org"), gdstype = hashParam(cleanArg, "gdstype"), page = Math.max(0, +hashParam(cleanArg, "page") || 0);
+  const [st, res] = await Promise.all([
+    get("/api/geo/stats").catch(() => ({ready: false, records: 0, featured: []})),
+    q ? get(`/api/geo/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(et)}&org=${encodeURIComponent(org)}&gdstype=${encodeURIComponent(gdstype)}&page=${page}&live=1`)
+      : get(`/api/geo/search?type=${encodeURIComponent(et)}&org=${encodeURIComponent(org)}&gdstype=${encodeURIComponent(gdstype)}&page=${page}&live=0`),
+  ]);
+  const rows = (q || et || org || gdstype || page) ? (res.rows || []) : ((res.rows && res.rows.length) ? res.rows : (st.featured || []));
+  const hrefFor = (nq, nt, no, np) => "#/geo?" + [nt && "type=" + encodeURIComponent(nt), no && "org=" + encodeURIComponent(no), nq && "q=" + encodeURIComponent(nq), np && "page=" + np].filter(Boolean).join("&");
+  const quick = [["Atorvastatin", "atorvastatin"], ["Metformin", "metformin"], ["Type 2 diabetes", "type 2 diabetes"], ["Psoriasis", "psoriasis"], ["GSE353999", "GSE353999"]]
+    .map(([lbl, term]) => `<a class="chip" href="#/geo?q=${encodeURIComponent(term)}">${esc(lbl)}</a>`).join(" ");
+  P.innerHTML = `
+    <h2>Gene Expression Omnibus (NCBI GEO)</h2>
+    <p class="meta">Functional genomics &amp; transcriptomics datasets linked to active ingredients and human conditions (${ext("https://www.ncbi.nlm.nih.gov/geo/", "NCBI GEO ↗")}). Reference research metadata only, not medical advice.</p>
+    ${clinicalSubNav("geo")}
+    <div class="tiles">
+      ${tile(num(st.records || 0), "cached GEO studies")}
+      ${tile(num(st.ingredients_linked || 0), "ingredients linked")}
+      ${tile(num(st.conditions_linked || 0), "conditions linked")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="geoq" aria-label="Search NCBI GEO" placeholder="Search drug, disease, gene or accession (GSE..., GDS...)…" style="flex:1" value="${esc(q)}">
+      <select id="geotype" aria-label="Entry type">
+        <option value="">Series &amp; DataSets</option>
+        <option value="GSE" ${et === "GSE" ? "selected" : ""}>GSE Series</option>
+        <option value="GDS" ${et === "GDS" ? "selected" : ""}>GDS DataSets</option>
+        <option value="GSM" ${et === "GSM" ? "selected" : ""}>GSM Samples</option>
+      </select>
+      <select id="geoorg" aria-label="Organism">
+        <option value="">All organisms</option>
+        <option value="Homo sapiens" ${org === "Homo sapiens" ? "selected" : ""}>Homo sapiens</option>
+        <option value="Mus musculus" ${org === "Mus musculus" ? "selected" : ""}>Mus musculus</option>
+        <option value="Rattus norvegicus" ${org === "Rattus norvegicus" ? "selected" : ""}>Rattus norvegicus</option>
+      </select>
+      <button class="primary" id="geogo">Search GEO</button>
+    </div>
+    <p class="meta">Try: ${quick}</p>
+    ${rows.length ? `<p class="meta">${num(res.total || rows.length)} ${res.live ? "live NCBI GEO hits" : "cached studies"}</p>
+      <div class="sub"><table><thead><tr><th>Accession</th><th>Title &amp; Summary</th><th>Organism &amp; Study Type</th><th class="num">Samples</th><th>Links</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td><a href="#/geo/${esc(r.accession)}"><b>${esc(r.accession)}</b></a><div class="meta"><span class="tag">${esc(r.entry_type || "")}</span> ${esc(r.pdat || "")}</div></td>
+        <td><b>${esc(r.title || "")}</b><div class="meta">${esc((r.summary || "").slice(0, 180))}${(r.summary || "").length > 180 ? "…" : ""}</div></td>
+        <td><span class="tag ${r.taxon && r.taxon.includes("Homo sapiens") ? "ok" : ""}">${esc(r.taxon || "—")}</span><div class="meta">${esc(r.gdstype || "")}</div></td>
+        <td class="num">${num(r.n_samples || 0)}</td>
+        <td class="meta">${ext(r.ncbi_url, "NCBI ↗")}${r.geo2r_url ? "<br>" + ext(r.geo2r_url, "GEO2R ↗") : ""}${r.ftplink ? "<br>" + ext(r.ftplink, "HTTPS ↗") : ""}</td>
+      </tr>`).join("")}</tbody></table></div>`
+      : `<p class="meta">Enter a search term above or pick an organism filter to query NCBI GEO.</p>`}
+    <div id="geo-biostudies"></div>`;
+  const run = () => { location.hash = hrefFor($("#geoq").value.trim(), $("#geotype").value, $("#geoorg").value, 0); };
+  $("#geogo").onclick = run;
+  $("#geoq").onkeydown = e => { if(e.key === "Enter") run(); };
+  $("#geotype").onchange = run; $("#geoorg").onchange = run;
+  if(q && !/^(GSE|GDS|GPL|GSM)\d+$/i.test(q)){
+    get(`/api/genomics/biostudies?q=${encodeURIComponent(q)}&limit=8`).then(bs => {
+      const box = $("#geo-biostudies");
+      if(!box || !bs || !bs.rows || !bs.rows.length) return;
+      box.innerHTML = `<details class="ph" open style="margin-top:16px">
+        <summary>Also on EMBL-EBI ArrayExpress / BioStudies (${num(bs.total)} total studies)</summary>
+        <p class="src">European functional genomics &amp; RNA-seq cohorts from ${ext("https://www.ebi.ac.uk/biostudies/arrayexpress", "BioStudies / ArrayExpress ↗")}.</p>
+        <div class="sub"><table><thead><tr><th>Accession</th><th>Title &amp; Author</th><th>Released</th><th>Link</th></tr></thead><tbody>
+        ${bs.rows.map(b => `<tr><td><b>${esc(b.accession)}</b></td><td>${esc(b.title)}<div class="meta">${esc(b.author || "")}</div></td>
+          <td class="meta">${esc(b.release_date || "")}</td><td>${ext(b.url, "ArrayExpress ↗")}</td></tr>`).join("")}</tbody></table></div>
+      </details>`;
+    }).catch(() => {});
+  }
+}
+
+async function pagePgx(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading Pharmacogenomics Directory…</p>`;
+  const q = hashParam(arg, "q"), source = hashParam(arg, "source"), kind = hashParam(arg, "kind"), gene = hashParam(arg, "gene");
+  const apiUrl = `/api/genomics/pgx?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&kind=${encodeURIComponent(kind)}&gene=${encodeURIComponent(gene)}&limit=300`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>Pharmacogenomics (ClinPGx)</h2>${clinicalSubNav("pgx")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, ns, nk, ng) => "#/pgx?" + [ns && "source=" + encodeURIComponent(ns), nk && "kind=" + encodeURIComponent(nk), ng && "gene=" + encodeURIComponent(ng), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const srcOpts = `<option value="">All sources (${num(d.all_total || d.total)})</option>` + (d.sources || []).map(s => `<option value="${esc(s.name)}" ${s.name === source ? "selected" : ""}>${esc(s.name)} (${num(s.count)})</option>`).join("");
+  const topGenesHtml = (d.genes || []).slice(0, 18).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g.name)}">${esc(g.name)} <span class="n">${num(g.count)}</span></a>`).join(" ");
+  const rowsHtml = (d.rows || []).map(r => `<tr>
+    <td><span class="tag ${r.kind==="guideline"?"ok":""}">${esc(r.source || "")}</span><div class="meta">${esc(r.kind || "")}</div></td>
+    <td><a href="${esc(r.url || "#")}" target="_blank" rel="noopener noreferrer"><b>${esc(r.name || "")}</b></a>
+      ${r.summary ? `<div class="meta">${esc(r.summary.slice(0, 190))}${r.summary.length > 190 ? "…" : ""}</div>` : ""}</td>
+    <td>${(r.matched_ings || []).map(m => `<a class="chip" href="${ingHref(m.key)}">${esc(m.title)}</a>`).join(" ") || (r.chemicals || []).map(c => esc(c.name)).join(", ") || "—"}</td>
+    <td>${(r.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g.symbol)}">${esc(g.symbol)}</a>`).join(" ") || "—"}</td>
+  </tr>`).join("");
+  P.innerHTML = `
+    <h2>Pharmacogenomics — CPIC &amp; Regulatory Labels (ClinPGx) ${pageTools(apiUrl, "eda_clinpgx")}</h2>
+    <p class="meta">Unifying CPIC &amp; DPWG dosing guidelines with FDA &amp; EMA pharmacogenomic drug labels (${ext("https://www.clinpgx.org/", "ClinPGx ↗")}).</p>
+    ${clinicalSubNav("pgx")}
+    <div class="tiles">
+      ${tile(num(d.all_total || 0), "PGx guidelines & labels")}
+      ${tile(num(d.linked_ingredients || 0), "EDA active ingredients matched")}
+      ${tile(num(d.unique_genes || 0), "human pharmacogenes")}
+    </div>
+    <p class="meta">Top genes: ${topGenesHtml || "—"}</p>
+    <div class="toolbar">
+      <input type="search" id="pgxq" aria-label="Search PGx guidelines" placeholder="Search drug, gene (CYP2C19, DPYD, VKORC1…), CPIC…" style="flex:1" value="${esc(q)}">
+      <select id="pgxsrc" aria-label="Source">${srcOpts}</select>
+      <select id="pgxkind" aria-label="Kind">
+        <option value="">Guidelines &amp; Labels</option>
+        <option value="guideline" ${kind === "guideline" ? "selected" : ""}>Clinical Guidelines</option>
+        <option value="label" ${kind === "label" ? "selected" : ""}>Drug Labels</option>
+      </select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Source</th><th>Guideline / Label</th><th>Ingredients (Egypt links)</th><th>Genes</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No pharmacogenomic annotations match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#pgxq").value.trim(), $("#pgxsrc").value, $("#pgxkind").value, gene); };
+  let t; $("#pgxq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#pgxsrc").onchange = go; $("#pgxkind").onchange = go;
+}
+
+async function pageGene(arg){
+  const P = $("#page");
+  const clean = (arg || "").trim();
+  const symMatch = clean && !clean.includes("?") && clean.match(/^[A-Za-z0-9-]+$/);
+  if(symMatch){
+    const sym = symMatch[0].toUpperCase();
+    P.innerHTML = `<p class="meta">Loading NCBI Gene card for ${esc(sym)}…</p>`;
+    let g;
+    try { g = await get("/api/genomics/gene?symbol=" + encodeURIComponent(sym)); }
+    catch(e){ P.innerHTML = `<h2>Gene: ${esc(sym)}</h2>${clinicalSubNav("gene")}<div class="errbox">${esc(e.message)}</div>`; return; }
+    const pgx = g.pgx || [], cv = g.clinvar || [];
+    P.innerHTML = `
+      <p><a href="#/gene">← All cached human pharmacogenes</a></p>
+      <h2>${esc(g.symbol)} <span class="meta">${esc(g.nomenclature_name || "")}</span></h2>
+      <div class="toolbar">
+        <a class="btn primary" href="${esc(g.ncbi_url)}" target="_blank" rel="noopener noreferrer">Open on NCBI Gene ↗</a>
+        <a class="btn" href="#/clinvar?gene=${encodeURIComponent(g.symbol)}">Search ClinVar variants ›</a>
+        <a class="btn" href="#/geo?q=${encodeURIComponent(g.symbol)}&org=Homo+sapiens">Search GEO expression ›</a>
+      </div>
+      <table class="kv ids"><tbody>
+        <tr><td>Official Symbol</td><td><b>${esc(g.symbol)}</b> (NCBI GeneID: ${esc(g.uid)})</td></tr>
+        <tr><td>Chromosome &amp; Cytoband</td><td>Chr ${esc(g.chromosome || "—")} · ${esc(g.map_location || "—")}</td></tr>
+        ${g.aliases ? `<tr><td>Aliases</td><td class="meta">${esc(g.aliases)}</td></tr>` : ""}
+        ${g.mim ? `<tr><td>OMIM</td><td>${g.mim.split("; ").map(m => ext("https://omim.org/entry/" + m, m)).join(", ")}</td></tr>` : ""}
+      </tbody></table>
+      ${g.summary ? `<h3>NCBI Gene Summary</h3><div class="panel" style="padding:12px">${esc(g.summary)}</div>` : ""}
+      ${pgx.length ? `<h3>Associated Drugs &amp; CPIC/FDA Guidelines (${num(pgx.length)})</h3><div class="sub"><table><thead><tr><th>Source</th><th>Annotation</th><th>Egypt Ingredients</th></tr></thead><tbody>
+        ${pgx.map(r => `<tr><td><span class="tag ${r.kind==="guideline"?"ok":""}">${esc(r.source)}</span></td>
+          <td>${ext(r.url || "#", r.name || "")}</td>
+          <td>${(r.matched_ings || []).map(m => `<a class="chip" href="${ingHref(m.key)}">${esc(m.title)}</a>`).join(" ") || "—"}</td></tr>`).join("")}
+        </tbody></table></div>` : ""}
+      ${cv.length ? `<h3>ClinVar Variants (${num(cv.length)})</h3><div class="sub"><table><thead><tr><th>Variation</th><th>Clinical Significance</th><th>Traits</th><th>Location</th></tr></thead><tbody>
+        ${cv.map(v => `<tr><td>${ext(v.ncbi_url, v.accession || v.uid)}<div class="meta">${esc(v.title || "")}</div></td>
+          <td><span class="tag ${/pathogenic/i.test(v.clinical_significance)?"err":/drug/i.test(v.clinical_significance)?"warn":"ok"}">${esc(v.clinical_significance || "—")}</span></td>
+          <td class="meta">${esc((v.traits || []).join("; "))}</td><td class="meta">chr${esc(v.chr || "")} ${esc(v.band || "")}</td></tr>`).join("")}
+        </tbody></table></div>` : ""}
+      <div id="gene-reactome"></div>
+      <div id="gene-profile"><p class="meta">Loading Ensembl, gnomAD, GTEx tissue expression &amp; UCSC Genome Browser context…</p></div>`;
+    get(`/api/genomics/reactome?symbol=${encodeURIComponent(g.symbol)}`).then(r => {
+      const rb = $("#gene-reactome");
+      if(rb && r && r.rows && r.rows.length) rb.innerHTML = `<h3>Molecular Pathways (Reactome)</h3><div class="chips">${r.rows.slice(0, 15).map(p => `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a>`).join(" ")}</div>`;
+    }).catch(() => {});
+    get(`/api/genomics/gene-profile?symbol=${encodeURIComponent(g.symbol)}`).then(gp => {
+      const box = $("#gene-profile");
+      if(!box || !gp) return;
+      const c = (gp.gnomad && gp.gnomad.constraint) || {};
+      const gtex = gp.gtex || [];
+      box.innerHTML = `
+        <h3>Multi-Omics Gene Profile (Ensembl · gnomAD · GTEx · UCSC · ENCODE)</h3>
+        <div class="toolbar">
+          <a class="btn" href="${esc(gp.ensembl_url)}" target="_blank" rel="noopener noreferrer">Ensembl (${esc(gp.ensembl_id || g.symbol)}) ↗</a>
+          <a class="btn" href="${esc(gp.vep_url)}" target="_blank" rel="noopener noreferrer">Ensembl VEP ↗</a>
+          <a class="btn" href="${esc(gp.gnomad_url)}" target="_blank" rel="noopener noreferrer">gnomAD v4 ↗</a>
+          <a class="btn" href="${esc(gp.gtex_url)}" target="_blank" rel="noopener noreferrer">GTEx Portal ↗</a>
+          ${gp.ucsc && gp.ucsc.url ? `<a class="btn" href="${esc(gp.ucsc.url)}" target="_blank" rel="noopener noreferrer">UCSC Browser (${esc(gp.ucsc.position || "hg38")}) ↗</a>` : ""}
+          <a class="btn" href="${esc(gp.encode_url)}" target="_blank" rel="noopener noreferrer" title="ENCODE portal applies AWS anti-bot verification in browser">ENCODE Elements ↗</a>
+        </div>
+        ${c.pLI != null ? `<div class="tiles">
+          ${tile(Number(c.pLI).toFixed(3), "gnomAD pLI")}
+          ${tile(c.oe_lof != null ? Number(c.oe_lof).toFixed(3) : "—", "o/e LoF")}
+          ${tile(c.oe_lof_upper != null ? Number(c.oe_lof_upper).toFixed(3) : "—", "LOEUF")}
+          ${tile(c.mis_z != null ? Number(c.mis_z).toFixed(2) : "—", "Missense Z")}
+        </div>` : ""}
+        ${gtex.length ? `<h4>Baseline Organ/Tissue Expression (GTEx v8 Median TPM)</h4>${bars(gtex.map(t => ({label: t.tissue, count: t.tpm})), {fmt: v => v.toFixed(1) + " TPM"})}` : ""}`;
+    }).catch(() => {});
+    return;
+  }
+  const q = hashParam(clean, "q");
+  P.innerHTML = `<p class="meta">Loading NCBI Gene Directory…</p>`;
+  const d = await get(`/api/genomics/genes?q=${encodeURIComponent(q)}&limit=200`).catch(() => ({rows: []}));
+  const quickSyms = ["CYP2C19", "CYP2D6", "VKORC1", "DPYD", "SLCO1B1", "TPMT", "UGT1A1", "G6PD", "HLA-B", "CFTR"];
+  P.innerHTML = `
+    <h2>Human Pharmacogenes (NCBI Gene)</h2>
+    <p class="meta">Normalized gene cards (HGNC symbols, chromosomes, OMIM &amp; summaries) via NCBI E-utilities — click any gene or look up any symbol live.</p>
+    ${clinicalSubNav("gene")}
+    <div class="toolbar">
+      <input type="search" id="gene-sym" aria-label="Look up gene symbol" placeholder="Filter or jump to any human gene symbol (e.g. CYP2C19, BRCA1, ACE2)…" style="flex:1" value="${esc(q)}">
+      <button class="primary" id="gene-jump">Open Gene Card</button>
+    </div>
+    <p class="meta">Quick genes: ${quickSyms.map(s => `<a class="chip" href="#/gene/${s}">${s}</a>`).join(" ")}</p>
+    ${(d.rows || []).length ? `<div class="sub"><table><thead><tr><th>Gene</th><th>Full Name</th><th>Locus</th><th class="num">PGx links</th></tr></thead><tbody>
+      ${d.rows.map(r => `<tr><td><a href="#/gene/${esc(r.symbol)}"><b>${esc(r.symbol)}</b></a></td>
+        <td>${esc(r.nomenclature_name || "")}<div class="meta">${esc((r.summary || "").slice(0, 140))}${(r.summary || "").length > 140 ? "…" : ""}</div></td>
+        <td class="meta">Chr ${esc(r.chromosome || "—")} · ${esc(r.map_location || "")}</td>
+        <td class="num">${num(r.pgx_count || 0)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="meta">Enter any HGNC symbol above to load its NCBI Gene card live.</p>`}`;
+  $("#gene-jump").onclick = () => { const v = $("#gene-sym").value.trim().toUpperCase(); if(v) location.hash = "#/gene/" + encodeURIComponent(v); };
+  $("#gene-sym").onkeydown = e => { if(e.key === "Enter") $("#gene-jump").click(); };
+}
+
+async function pageClinvar(arg){
+  const P = $("#page");
+  const q = hashParam(arg, "q"), gene = hashParam(arg, "gene"), sig = hashParam(arg, "sig");
+  P.innerHTML = `<p class="meta">Loading NCBI ClinVar variants…</p>`;
+  const apiUrl = `/api/genomics/clinvar?q=${encodeURIComponent(q)}&gene=${encodeURIComponent(gene)}&sig=${encodeURIComponent(sig)}${q || gene ? "&live=1" : ""}&limit=100`;
+  const d = await get(apiUrl).catch(() => ({total: 0, rows: []}));
+  P.innerHTML = `
+    <h2>Clinical Genomic Variants (NCBI ClinVar)</h2>
+    <p class="meta">Human germline &amp; drug-response clinical variants linked to pharmacogenes and MedlinePlus conditions (${ext("https://www.ncbi.nlm.nih.gov/clinvar/", "NCBI ClinVar ↗")}).</p>
+    ${clinicalSubNav("clinvar")}
+    <div class="toolbar">
+      <input type="search" id="cvq" aria-label="Search ClinVar" placeholder="Search ClinVar (gene, condition, variant VCV…)" style="flex:1" value="${esc(q || gene)}">
+      <button class="primary" id="cvgo">Search ClinVar</button>
+    </div>
+    <p class="meta">Try: ${["CYP2C19", "BRCA1", "DPYD", "VKORC1", "EGFR", "CFTR"].map(x => `<a class="chip" href="#/clinvar?gene=${x}">${x}</a>`).join(" ")}</p>
+    ${(d.rows || []).length ? `<p class="meta">${num(d.total || d.rows.length)} variants</p>
+      <div class="sub"><table><thead><tr><th>Variation</th><th>Genes</th><th>Significance &amp; Traits</th><th>Location &amp; Consequence</th></tr></thead><tbody>
+      ${d.rows.map(v => `<tr>
+        <td><a href="${esc(v.ncbi_url)}" target="_blank" rel="noopener noreferrer"><b>${esc(v.accession || v.uid)}</b></a><div class="meta">${esc(v.title || "")}</div></td>
+        <td>${(v.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g)}">${esc(g)}</a>`).join(" ") || "—"}</td>
+        <td><span class="tag ${/pathogenic/i.test(v.clinical_significance)?"err":/drug/i.test(v.clinical_significance)?"warn":"ok"}">${esc(v.clinical_significance || "—")}</span>
+          <div class="meta">${esc((v.traits || []).join("; "))}</div></td>
+        <td class="meta">${v.chr ? "chr" + esc(v.chr) : ""} ${esc(v.band || "")}${v.consequence ? "<br>" + esc(v.consequence) : ""}</td>
+      </tr>`).join("")}</tbody></table></div>`
+      : `<p class="meta">Enter a gene symbol or condition to search NCBI ClinVar live.</p>`}`;
+  const run = () => { const t = $("#cvq").value.trim(); location.hash = "#/clinvar?" + (/^[A-Za-z0-9-]{2,12}$/.test(t) ? "gene=" + encodeURIComponent(t.toUpperCase()) : "q=" + encodeURIComponent(t)); };
+  $("#cvgo").onclick = run;
+  $("#cvq").onkeydown = e => { if(e.key === "Enter") run(); };
+}
+
+async function pageAtlas(arg){
+  const P = $("#page");
+  const q = hashParam(arg, "q"), expType = hashParam(arg, "type");
+  P.innerHTML = `<p class="meta">Loading Expression Atlas, TCGA Cancer Cohorts &amp; GWAS Catalog…</p>`;
+  const [gxa, tcga, gwas] = await Promise.all([
+    get(`/api/genomics/atlas?q=${encodeURIComponent(q)}&type=${encodeURIComponent(expType)}&limit=100`).catch(() => ({all_total: 0, total: 0, types: [], rows: []})),
+    get(`/api/genomics/tcga?q=${encodeURIComponent(q)}&limit=40`).catch(() => ({total: 0, rows: []})),
+    q.length >= 3 ? get(`/api/genomics/gwas?q=${encodeURIComponent(q)}&limit=10`).catch(() => ({rows: []})) : Promise.resolve({rows: []}),
+  ]);
+  const typeOpts = `<option value="">All experiment types</option>` + (gxa.types || []).map(t => `<option value="${esc(t.name)}" ${t.name === expType ? "selected" : ""}>${esc(t.name)} (${num(t.count)})</option>`).join("");
+  P.innerHTML = `
+    <h2>Human Expression Atlas, TCGA Oncology &amp; GWAS</h2>
+    <p class="meta">Curated human expression experiments (${ext("https://www.ebi.ac.uk/gxa", "EMBL-EBI Expression Atlas ↗")}), ${ext("https://portal.gdc.cancer.gov/", "NCI GDC / TCGA ↗")} multi-omics cancer cohorts, and ${ext("https://www.ebi.ac.uk/gwas/", "NHGRI-EBI GWAS Catalog ↗")} associations.</p>
+    ${clinicalSubNav("atlas")}
+    <div class="tiles">
+      ${tile(num(gxa.all_total || 0), "Human Expression Atlas studies")}
+      ${tile(num(tcga.total || 0), "TCGA primary cancer projects")}
+      ${tile(num(gxa.total || 0), "Atlas hits for filter")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="atq" aria-label="Search Expression Atlas & GWAS" placeholder="Search disease, cancer type, tissue, trait (e.g. breast cancer, type 2 diabetes)…" style="flex:1" value="${esc(q)}">
+      <select id="attype" aria-label="Experiment Type">${typeOpts}</select>
+      <button class="primary" id="atgo">Search</button>
+    </div>
+    ${(gwas.rows || []).length ? `<h3>GWAS Catalog SNP–Trait Associations (${num(gwas.rows.length)})</h3>
+      <div class="sub"><table><thead><tr><th>SNP / Risk Allele</th><th>Mapped Genes</th><th>Reported Trait</th><th>p-value</th><th>Study</th></tr></thead><tbody>
+      ${gwas.rows.map(r => `<tr><td><b>${esc(r.snp_allele || "—")}</b></td>
+        <td>${(r.genes || []).map(g => `<a class="chip" href="#/gene/${encodeURIComponent(g)}">${esc(g)}</a>`).join(" ") || "—"}</td>
+        <td class="meta">${esc(r.reported_trait || "")}</td><td>${esc(r.pvalue || "")}</td>
+        <td>${r.accession ? ext(r.url, r.accession + " ↗") : "—"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <h3>EMBL-EBI Expression Atlas (${num(gxa.total || 0)})</h3>
+    ${(gxa.rows || []).length ? `<div class="sub"><table><thead><tr><th>Accession</th><th>Study Description &amp; Factors</th><th>Type &amp; Technology</th><th class="num">Assays</th></tr></thead><tbody>
+      ${gxa.rows.slice(0, 80).map(e => `<tr>
+        <td>${ext(e.url, e.accession + " ↗")}</td>
+        <td>${esc(e.description || "")}<div class="meta">${esc((e.factors || []).join(", "))}</div></td>
+        <td><span class="tag">${esc(e.exp_type || "")}</span><div class="meta">${esc(e.tech_type || "")}</div></td>
+        <td class="num">${num(e.assays || 0)}</td>
+      </tr>`).join("")}</tbody></table></div>` : `<p class="meta">No matching Expression Atlas studies.</p>`}
+    <h3>NCI GDC / TCGA Cancer Cohorts (${num(tcga.total || 0)})</h3>
+    ${(tcga.rows || []).length ? `<div class="sub"><table><thead><tr><th>Project</th><th>Cancer Type &amp; Primary Site</th><th class="num">Cases</th><th class="num">Files</th></tr></thead><tbody>
+      ${tcga.rows.map(c => `<tr>
+        <td>${ext(c.url, c.project_id + " ↗")}</td>
+        <td><b>${esc(c.name || "")}</b><div class="meta">${esc(c.primary_site || "")} · <a href="#/list/atc/L01">Antineoplastic drugs (ATC L01) ›</a></div></td>
+        <td class="num">${num(c.case_count || 0)}</td><td class="num">${num(c.file_count || 0)}</td>
+      </tr>`).join("")}</tbody></table></div>` : `<p class="meta">No TCGA cohorts match this filter.</p>`}`;
+  const run = () => { location.hash = "#/atlas?" + [$("#attype").value && "type=" + encodeURIComponent($("#attype").value), $("#atq").value.trim() && "q=" + encodeURIComponent($("#atq").value.trim())].filter(Boolean).join("&"); };
+  $("#atgo").onclick = run;
+  $("#atq").onkeydown = e => { if(e.key === "Enter") run(); };
+  $("#attype").onchange = run;
+}
+
+async function loadIngTargets(d){
+  const box = $("#ing-targets");
+  if(!box) return;
+  const ch = (d.compound && d.compound.chembl) || "";
+  const nm = (d.compound && d.compound.title) || d.title || "";
+  try {
+    const t = await get(`/api/genomics/targets?key=${encodeURIComponent(d.key)}&chembl=${encodeURIComponent(ch)}&name=${encodeURIComponent(nm)}`);
+    const ot = t.open_targets, dg = t.dgidb || [], re = t.reactome || [], ln = t.lincs || [];
+    if(!ot && !dg.length && !re.length && !ln.length) return;
+    box.innerHTML = `<details class="ph">
+      <summary>Drug Targets, Interactions &amp; Pathways (Open Targets · DGIdb · Reactome · LINCS) ${dg.length ? `(${num(dg.length)} targets)` : ""}</summary>
+      ${ot ? `<p class="meta"><b>Open Targets Platform:</b> ${ot.max_stage ? `<span class="tag ok">${esc(ot.max_stage)}</span> ` : ""}${ext("https://platform.opentargets.org/drug/" + ot.chembl_id, ot.chembl_id + " ↗")}</p>
+        ${(ot.moa || []).length ? `<div class="sub"><table><thead><tr><th>Mechanism / Action</th><th>Target Genes</th></tr></thead><tbody>
+          ${ot.moa.map(m => `<tr><td><b>${esc(m.action_type || "")}</b> ${esc(m.mechanism || "")}</td>
+            <td>${(m.targets || []).map(x => `<a class="chip" href="#/gene/${encodeURIComponent(x.symbol)}">${esc(x.symbol)}</a>`).join(" ") || "—"}</td></tr>`).join("")}
+        </tbody></table></div>` : ""}` : ""}
+      ${dg.length ? `<h4>Drug–Gene Interactions &amp; Druggable Genome (DGIdb)</h4>
+        <div class="sub"><table><thead><tr><th>Gene</th><th>Interaction Types</th><th class="num">Score</th><th>Sources</th></tr></thead><tbody>
+        ${dg.slice(0, 15).map(x => `<tr><td><a class="chip" href="#/gene/${encodeURIComponent(x.gene)}">${esc(x.gene)}</a></td>
+          <td class="meta">${esc((x.types || []).join(", ") || "—")}</td>
+          <td class="num">${x.score || "—"}</td>
+          <td class="meta">${esc((x.sources || []).join(", "))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${re.length ? `<h4>Human Molecular Pathways (Reactome)</h4>
+        <div class="chips">${re.slice(0, 12).map(p => `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)} <span class="n">${esc(p.st_id)}</span></a>`).join(" ")}</div>` : ""}
+      ${ln.length ? `<h4>Cellular Perturbation Signatures (NIH LINCS / CLUE)</h4>
+        <p class="meta">${ln.map(l => ext(l.url, l.name + " ↗")).join(" · ")}</p>` : ""}
+    </details>`;
+  } catch(e){}
+}
+
+// ---------------------------------------------------------------- EDA external portals & services
+function edaSubNav(on){
+  const tabs = [
+    ["reception", "#/reception", "EDA Reception"],
+    ["bio-insp", "#/inspections/biological", "Biological Inspection"],
+    ["gcp-insp", "#/inspections/gcp", "GCP Inspection"],
+    ["pharmacies", "#/pharmacies", "Egyptian Pharmacies"],
+    ["similars", "#/similars", "EDA SIMILARS"],
+    ["monograph", "#/monograph", "Herbal Monograph"],
+    ["variations", "#/variations", "Variation Tool"],
+    ["fees", "#/eda-services", "EDA Services"],
+    ["api-tool", "#/api-tool", "API Searching Tool"],
+    ["regulatory", "#/regulatory", "Abroad status"],
+  ];
+  return `<div class="cmp-mode-bar" style="margin-bottom:14px">${tabs.map(([k, href, label]) =>
+    `<button class="cmp-mode-btn ${k === on ? "on" : ""}" onclick="location.hash='${href}'">${label}</button>`).join("")}</div>`;
+}
+
+function lookerCard(dash){
+  if(!dash) return `<p class="note">Dashboard metadata unavailable.</p>`;
+  return `
+    <div class="toolbar">
+      <a class="btn primary" href="${esc(dash.source_url)}" target="_blank" rel="noopener noreferrer">Open in Looker Studio ↗</a>
+      <span class="meta">Source: Google Looker Studio dashboard · If blocked inside an iframe by browser cookies or owner permissions, use the external link button.</span>
+    </div>
+    <div style="border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);margin-top:8px">
+      <iframe src="${esc(dash.embed_url)}" title="${esc(dash.title)}" style="width:100%;height:76vh;min-height:580px;border:0;display:block" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>`;
+}
+
+async function pageApiTool(){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading API Searching Tool…</p>`;
+  let d;
+  try { d = await get("/api/services/dashboards"); }
+  catch(e){ P.innerHTML = `<h2>API Searching Tool</h2>${edaSubNav("api-tool")}<p class="note">${esc(e.message)}</p>`; return; }
+  const dash = d.dashboards && d.dashboards.api_tool;
+  P.innerHTML = `
+    <h2>API Searching Tool</h2>
+    <p class="meta">${esc((dash && dash.description) || "")} · Cross-reference with <a href="#/ingredients">Ingredients</a> and <a href="#/market">Market &amp; supply</a>.</p>
+    ${edaSubNav("api-tool")}
+    ${lookerCard(dash)}`;
+}
+
+async function pagePharmacies(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading Egyptian Pharmacies &amp; inspection registry…</p>`;
+  const q = hashParam(arg, "q"), gov = hashParam(arg, "gov"), ptype = hashParam(arg, "ptype"), compliance = hashParam(arg, "compliance");
+  const apiUrl = `/api/services/pharmacies?q=${encodeURIComponent(q)}&gov=${encodeURIComponent(gov)}&ptype=${encodeURIComponent(ptype)}&compliance=${encodeURIComponent(compliance)}&limit=150`;
+  const [dashRes, ph] = await Promise.all([
+    get("/api/services/dashboards").catch(() => ({dashboards: {}})),
+    get(apiUrl).catch(() => ({all_total: 0, total: 0, governorates: [], types: [], compliances: [], rows: []})),
+  ]);
+  const dash = dashRes.dashboards && dashRes.dashboards.egyptian_pharmacies;
+  const hrefFor = (nq, ng, nt, nc) => "#/pharmacies?" + [
+    ng && "gov=" + encodeURIComponent(ng), nt && "ptype=" + encodeURIComponent(nt),
+    nc && "compliance=" + encodeURIComponent(nc), nq && "q=" + encodeURIComponent(nq)
+  ].filter(Boolean).join("&");
+  const optList = (lbl, list, cur) => `<option value="">${lbl}</option>` + (list || []).map(x => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const complyCnt = ((ph.compliances || []).find(x => (x.name || "").toLowerCase() === "comply") || {}).count || 0;
+  const rowsHtml = (ph.rows || []).map(r => {
+    const okComp = (r.compliance || "").toLowerCase() === "comply";
+    return `<tr>
+      <td><b>${esc(r.pharmacy_name || "")}</b><div class="meta">${esc(r.pharmacy_type || "")}${r.license_no ? " · Lic #" + esc(r.license_no) : ""}</div></td>
+      <td>${esc(r.governorate || "")}<div class="meta">${esc(r.address || "")}</div></td>
+      <td class="meta">${esc(r.inspection_type || "")}${r.inspection_date ? `<br>${esc(r.inspection_date)}` : ""}</td>
+      <td><span class="tag ${okComp ? "ok" : "warn"}">${esc(r.compliance || "—")}</span>
+        ${r.violation_type ? `<div class="meta">${esc(r.violation_type)}</div>` : ""}
+        ${r.regulatory_action && r.regulatory_action !== "No" ? `<div class="meta">Action: ${esc(r.regulatory_action)}</div>` : ""}</td>
+    </tr>`;
+  }).join("");
+  P.innerHTML = `
+    <h2>Egyptian Pharmacies &amp; Inspections ${pageTools(apiUrl, "eda_pharmacies_inspections")}</h2>
+    <p class="meta">Official EDA Pharmacy Inspection Directory (${ph.source_url ? ext(ph.source_url, "EDAPharmacy ↗") : ""}${ph.fetched_at ? ` · Snapshot: ${esc(ph.fetched_at)}` : ""}) paired with the Looker Studio analytics dashboard.</p>
+    ${edaSubNav("pharmacies")}
+    <div class="tiles">
+      ${tile(num(ph.all_total || ph.total), "total pharmacy inspection records")}
+      ${tile(num((ph.governorates || []).length), "Egyptian governorates")}
+      ${tile(num(complyCnt), "compliant inspections")}
+      ${tile(num(ph.total), "matching current filter")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="pq" aria-label="Search pharmacies" placeholder="Search pharmacy name, address, license #, violation…" style="flex:1" value="${esc(q)}">
+      <select id="pgov" aria-label="Governorate">${optList("All governorates", ph.governorates, gov)}</select>
+      <select id="ptype" aria-label="Pharmacy type">${optList("All types", ph.types, ptype)}</select>
+      <select id="pcomp" aria-label="Compliance">${optList("All compliances", ph.compliances, compliance)}</select>
+    </div>
+    ${rowsHtml ? `<p class="meta">Showing ${num((ph.rows || []).length)} of ${num(ph.total)} records${ph.total > (ph.rows || []).length ? " (refine filters above to narrow results)" : ""}.</p>
+      <div class="sub"><table><thead><tr><th>Pharmacy &amp; License</th><th>Governorate &amp; Address</th><th>Inspection</th><th>Compliance &amp; Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No pharmacy inspection records match this filter.</p>`}
+    <details class="ph" style="margin-top:16px"><summary>Looker Studio Dashboard: Egyptian Pharmacies</summary>${lookerCard(dash)}</details>`;
+  const go = () => { location.hash = hrefFor($("#pq").value.trim(), $("#pgov").value, $("#ptype").value, $("#pcomp").value); };
+  let t; $("#pq").oninput = () => { clearTimeout(t); t = setTimeout(go, 350); };
+  $("#pgov").onchange = go; $("#ptype").onchange = go; $("#pcomp").onchange = go;
+}
+
+async function pageBiologicalInspections(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA Biological Inspections…</p>`;
+  const q = hashParam(arg, "q"), country = hashParam(arg, "country"), status = hashParam(arg, "status");
+  const apiUrl = `/api/services/bio-inspections?q=${encodeURIComponent(q)}&country=${encodeURIComponent(country)}&status=${encodeURIComponent(status)}`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>Biological Inspection</h2>${edaSubNav("bio-insp")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nc, ns) => "#/inspections/biological?" + [nc && "country=" + encodeURIComponent(nc), ns && "status=" + encodeURIComponent(ns), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const cOpts = `<option value="">All countries</option>` + (d.countries || []).map(c => `<option value="${esc(c.name)}" ${c.name === country ? "selected" : ""}>${esc(c.name)} (${num(c.count)})</option>`).join("");
+  const sOpts = `<option value="">All statuses</option>` + (d.statuses || []).map(s => `<option value="${esc(s.name)}" ${s.name === status ? "selected" : ""}>${esc(s.name)} (${num(s.count)})</option>`).join("");
+  const egyptCount = ((d.countries || []).find(c => c.name === "Egypt") || {}).count || 0;
+  const validCount = ((d.statuses || []).find(s => s.name === "Valid") || {}).count || 0;
+  const rowsHtml = (d.rows || []).map(r => {
+    const coCell = r.matched_company_name
+      ? `<a href="${coLink(r.matched_company_name, r.matched_company_role)}" title="View registered products for ${esc(r.matched_company_name)}">${esc(r.company_name || "")}</a>`
+      : `<b>${esc(r.company_name || "")}</b>`;
+    const cls = r.gmp_status === "Valid" ? "ok" : r.gmp_status === "Issued" ? "warn" : "";
+    return `<tr>
+      <td><b>${esc(r.serial_no || "#" + r.id)}</b><div class="meta">${esc(r.inspection_date || "")}</div></td>
+      <td>${coCell}<div class="meta">${esc(r.country || "")}${r.location_scope ? " · " + esc(r.location_scope) : ""}${r.agent ? " · Agent: " + esc(r.agent) : ""}</div>
+        ${r.address ? `<div class="meta">${esc(r.address)}</div>` : ""}</td>
+      <td>${r.product_name ? `<a href="#/list/q/${encodeURIComponent(r.product_name)}">${esc(r.product_name)}</a>` : "—"}</td>
+      <td><span class="tag ${cls}">${esc(r.gmp_status || "—")}</span>${r.next_inspection_date ? `<div class="meta">Next: ${esc(r.next_inspection_date)}</div>` : ""}</td>
+      <td>${esc(r.compliance_status || "")}${r.regulatory_action ? `<div class="meta">${esc(r.regulatory_action)}</div>` : ""}${r.follow_up_activities ? `<div class="meta">${esc(r.follow_up_activities)}</div>` : ""}</td>
+      <td class="meta">${esc(r.lead_inspector || "")}</td>
+    </tr>`;
+  }).join("");
+  P.innerHTML = `
+    <h2>Biological Inspection ${pageTools(apiUrl, "eda_biological_inspections")}</h2>
+    <p class="meta">Official EDA Inspection Portal records for biological manufacturing facilities &amp; GMP compliance
+      (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("bio-insp")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "total inspection records")}
+      ${tile(num(validCount), "Valid GMP certificates")}
+      ${tile(num(egyptCount), "Egyptian facilities")}
+      ${tile(num(d.matched_count || 0), "linked to drug register")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="bq" aria-label="Search biological inspections" placeholder="Search company, product, agent, inspector, serial…" style="flex:1" value="${esc(q)}">
+      <select id="bcountry" aria-label="Country">${cOpts}</select>
+      <select id="bstatus" aria-label="GMP Certificate Status">${sOpts}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Serial &amp; Date</th><th>Company &amp; Facility</th><th>Product</th><th>GMP Status</th><th>Compliance &amp; Regulatory Action</th><th>Lead Inspector</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No biological inspection records match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#bq").value.trim(), $("#bcountry").value, $("#bstatus").value); };
+  let t; $("#bq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#bcountry").onchange = go; $("#bstatus").onchange = go;
+}
+
+async function pageGcpInspections(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA GCP Inspections Registry…</p>`;
+  const q = hashParam(arg, "q"), decision = hashParam(arg, "decision"), phase = hashParam(arg, "phase"), impType = hashParam(arg, "imp_type");
+  const apiUrl = `/api/services/gcp-inspections?q=${encodeURIComponent(q)}&decision=${encodeURIComponent(decision)}&phase=${encodeURIComponent(phase)}&imp_type=${encodeURIComponent(impType)}`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>GCP Inspection</h2>${edaSubNav("gcp-insp")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nd, np, nt) => "#/inspections/gcp?" + [
+    nd && "decision=" + encodeURIComponent(nd), np && "phase=" + encodeURIComponent(np),
+    nt && "imp_type=" + encodeURIComponent(nt), nq && "q=" + encodeURIComponent(nq)
+  ].filter(Boolean).join("&");
+  const optList = (lbl, list, cur) => `<option value="">${lbl}</option>` + (list || []).map(x => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const complyCnt = ((d.decisions || []).find(x => x.name === "Comply") || {}).count || 0;
+  const rowsHtml = (d.rows || []).map(r => {
+    const spCell = r.matched_sponsor_name
+      ? `<a href="${coLink(r.matched_sponsor_name, r.matched_sponsor_role)}">${esc(r.sponsor || "")}</a>`
+      : `<b>${esc(r.sponsor || "")}</b>`;
+    const impCell = r.matched_ing_key
+      ? `<a href="${ingHref(r.matched_ing_key)}" title="Matched ingredient: ${esc(r.matched_ing_title || "")}">${esc(r.imp_name || "")}</a>`
+      : (r.imp_name ? `<a href="#/list/q/${encodeURIComponent(r.imp_name)}">${esc(r.imp_name)}</a>` : "—");
+    const cls = r.regulatory_decision === "Comply" ? "ok" : r.regulatory_decision === "Resumption" ? "warn" : "err";
+    return `<tr>
+      <td><b>${esc(r.study_code || "#" + r.sn)}</b><div class="meta">${r.study_phase ? "Phase " + esc(r.study_phase) + " · " : ""}${esc(r.inspection_type || "")}${r.inspection_visit ? " · " + esc(r.inspection_visit) : ""}</div></td>
+      <td>${impCell}<div class="meta">${esc(r.imp_type || "")}</div></td>
+      <td>${spCell}<div class="meta">${esc(r.inspected_site || "")}${r.cro ? " · CRO: " + esc(r.cro) : ""}${r.country ? " (" + esc(r.country) + ")" : ""}</div></td>
+      <td><span class="tag ${cls}">${esc(r.regulatory_decision || "—")}</span>
+        ${r.non_compliance_description ? `<div class="meta">${esc(r.non_compliance_description)}</div>` : ""}
+        ${r.gcp_report_url ? `<div>${ext(r.gcp_report_url, "Report ↗")}</div>` : ""}</td>
+      <td class="meta">${esc(r.inspection_date || "")}${r.follow_up_activities ? `<div class="meta">${esc(r.follow_up_activities)}${r.follow_up_activity_date ? " (" + esc(r.follow_up_activity_date) + ")" : ""}</div>` : ""}</td>
+    </tr>`;
+  }).join("");
+  P.innerHTML = `
+    <h2>GCP Inspection ${pageTools(apiUrl, "eda_gcp_inspections")}</h2>
+    <p class="meta">Official EDA Good Clinical Practice (GCP) clinical trial inspection registry
+      (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("gcp-insp")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "total GCP inspection records")}
+      ${tile(num(complyCnt), "Comply decisions")}
+      ${tile(num(d.matched_sponsors || 0), "sponsor-linked to register")}
+      ${tile(num(d.matched_ings || 0), "IMP-linked to ingredients")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="gq" aria-label="Search GCP inspections" placeholder="Search Study Code, IMP, Sponsor, CRO, site…" style="flex:1" value="${esc(q)}">
+      <select id="gdec" aria-label="Decision">${optList("All decisions", d.decisions, decision)}</select>
+      <select id="gphase" aria-label="Phase">${optList("All phases", d.phases, phase)}</select>
+      <select id="gimp" aria-label="IMP type">${optList("All IMP types", d.imp_types, impType)}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Study Code</th><th>IMP Name &amp; Type</th><th>Sponsor, CRO &amp; Site</th><th>EDA Decision &amp; Report</th><th>Date &amp; Follow-up</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No GCP inspection records match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#gq").value.trim(), $("#gdec").value, $("#gphase").value, $("#gimp").value); };
+  let t; $("#gq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#gdec").onchange = go; $("#gphase").onchange = go; $("#gimp").onchange = go;
+}
+
+async function pageSimilars(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA SIMILARS…</p>`;
+  const q = hashParam(arg, "q"), disease = hashParam(arg, "disease"), grp = hashParam(arg, "th_group");
+  const apiUrl = `/api/services/similars?q=${encodeURIComponent(q)}&disease=${encodeURIComponent(disease)}&th_group=${encodeURIComponent(grp)}&limit=300`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>EDA SIMILARS (مثيل و بديل)</h2>${edaSubNav("similars")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nd, ng) => "#/similars?" + [nd && "disease=" + encodeURIComponent(nd), ng && "th_group=" + encodeURIComponent(ng), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const optList = (lbl, list, cur) => `<option value="">${lbl}</option>` + (list || []).map(x => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const rowsHtml = (d.rows || []).map(r => `<tr>
+    <td><a href="#/list/q/${encodeURIComponent((r.trade_name || "").split(/\s+/)[0])}"><b>${esc(r.trade_name || "")}</b></a><div class="meta">${esc(r.company || "")}</div></td>
+    <td>${esc(r.disease || "")}<div class="meta">${esc(r.th_group || "")}</div></td>
+    <td style="font-size:12.5px">${esc(r.similars || "—")}</td>
+    <td style="font-size:12.5px">${esc(r.alternatives || "—")}</td>
+  </tr>`).join("");
+  P.innerHTML = `
+    <h2>EDA SIMILARS (مثيل و بديل) ${pageTools(apiUrl, "eda_similars")}</h2>
+    <p class="meta">Bilingual EDA directory mapping drugs by disease &amp; therapeutic group to their similars (مثائل) and alternatives (بدائل)
+      (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("similars")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "total entries indexed")}
+      ${tile(num((d.diseases || []).length), "diseases / indications")}
+      ${tile(num((d.groups || []).length), "therapeutic groups")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="sq" aria-label="Search EDA Similars" placeholder="Search trade name, company, disease, Arabic/English similar…" style="flex:1" value="${esc(q)}">
+      <select id="sdis" aria-label="Disease">${optList("All diseases", d.diseases, disease)}</select>
+      <select id="sgrp" aria-label="Therapeutic group">${optList("All groups", d.groups, grp)}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Trade Name &amp; Company</th><th>Disease &amp; Group</th><th>Similars (المثائل)</th><th>Alternatives (البدائل)</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No records match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#sq").value.trim(), $("#sdis").value, $("#sgrp").value); };
+  let t; $("#sq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#sdis").onchange = go; $("#sgrp").onchange = go;
+}
+
+async function pageMonograph(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading Egyptian Herbal Monograph…</p>`;
+  const q = hashParam(arg, "q"), cat = hashParam(arg, "category");
+  const apiUrl = `/api/services/monographs?q=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}&limit=500`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>Egyptian Herbal Monograph</h2>${edaSubNav("monograph")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nc) => "#/monograph?" + [nc && "category=" + encodeURIComponent(nc), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const catOpts = `<option value="">All categories (${num(d.all_total || d.total)})</option>` + (d.categories || []).map(c => `<option value="${esc(c.name)}" ${c.name === cat ? "selected" : ""}>${esc(c.name)} (${num(c.count)})</option>`).join("");
+  const cards = (d.rows || []).map(r => {
+    const det = r.details || {};
+    const detHtml = Object.entries(det).map(([k, v]) => `<div style="margin:4px 0;font-size:12.5px"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("");
+    const link = r.matched_ing_key
+      ? `<a href="${ingHref(r.matched_ing_key)}" class="tag ok" title="Matched ingredient in EDA Register">${esc(r.matched_ing_title || "Registered ingredient")} ›</a>`
+      : "";
+    return `<details class="ph" ${detHtml && d.rows.length <= 20 ? "open" : ""}>
+      <summary><b>${esc(r.scientific_name || "")}</b> ${r.arabic_name ? " · " + esc(r.arabic_name) : ""} <span class="tag">${esc(r.category || "")}</span> ${r.vol_no ? `<span class="meta">Vol ${esc(r.vol_no)}</span>` : ""} ${link}</summary>
+      ${detHtml || `<p class="meta">Monograph botanical entry (#${esc(r.mono_code || "")}).</p>`}
+    </details>`;
+  }).join("");
+  P.innerHTML = `
+    <h2>Egyptian Herbal Monograph ${pageTools(apiUrl, "eda_herbal_monograph")}</h2>
+    <p class="meta">Medicinal plants &amp; herbal preparations indexed from the official EDA Herbal Monograph portal
+      (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.pdf_url ? " · " + ext(d.pdf_url, "Collected Monograph PDF (2026) ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("monograph")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "medicinal plants indexed")}
+      ${tile(num(d.linked_count || 0), "linked to EDA herbal ingredients")}
+      ${tile(num((d.categories || []).length), "therapeutic groups")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="mq" aria-label="Search herbal monographs" placeholder="Search scientific name, Arabic name, constituents, indications…" style="flex:1" value="${esc(q)}">
+      <select id="mcat" aria-label="Category">${catOpts}</select>
+    </div>
+    ${cards || `<p class="meta">No monographs match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#mq").value.trim(), $("#mcat").value); };
+  let t; $("#mq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#mcat").onchange = go;
+}
+
+async function pageVariations(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA Variation Tool…</p>`;
+  const q = hashParam(arg, "q"), dom = hashParam(arg, "domain"), proc = hashParam(arg, "procedure");
+  const apiUrl = `/api/services/variations?q=${encodeURIComponent(q)}&domain=${encodeURIComponent(dom)}&procedure=${encodeURIComponent(proc)}&limit=500`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>EDA Variation Self-Guided Tool</h2>${edaSubNav("variations")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nd, np) => "#/variations?" + [nd && "domain=" + encodeURIComponent(nd), np && "procedure=" + encodeURIComponent(np), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const optList = (lbl, list, cur) => `<option value="">${lbl}</option>` + (list || []).map(x => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const rowsHtml = (d.rows || []).map(r => `<tr>
+    <td><span class="tag">${esc(r.domain || "")}</span><div class="meta">${esc(r.main_group || "")}${r.variation_type ? " · " + esc(r.variation_type) : ""}</div></td>
+    <td><span class="tag ${r.procedure_type === "PAC-N" || r.procedure_type === "PAC-A" ? "ok" : "warn"}">${esc(r.procedure_type || "—")}</span></td>
+    <td><b>${esc(r.variation_request || "")}</b>
+      ${r.conditions ? `<div class="meta" style="margin-top:4px"><b>Conditions:</b> ${esc(r.conditions)}</div>` : ""}
+      ${r.requirements ? `<div class="meta" style="margin-top:4px"><b>Requirements:</b> ${esc(r.requirements)}</div>` : ""}</td>
+    <td class="meta">${[
+      r.submission_url && ext(r.submission_url, "Submission ↗"),
+      r.workflow_url && ext(r.workflow_url, "Workflow ↗"),
+      r.guidance_url && ext(r.guidance_url, "Guidance ↗")
+    ].filter(Boolean).join("<br>") || "—"}</td>
+  </tr>`).join("");
+  P.innerHTML = `
+    <h2>EDA Variation Self-Guided Tool ${pageTools(apiUrl, "eda_variation_rules")}</h2>
+    <p class="meta">Post-approval variation classifications, conditions, and dossier requirements across Human, Medical Device, Herbal, and Veterinary products
+      (${d.source_url ? ext(d.source_url, "EDA portal ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("variations")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "variation rules indexed")}
+      ${tile(num((d.domains || []).length), "regulatory domains")}
+      ${tile(num((d.procedures || []).length), "procedure categories")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="vq" aria-label="Search variation guidelines" placeholder="Search variation request, condition, requirement, PAC…" style="flex:1" value="${esc(q)}">
+      <select id="vdom" aria-label="Domain">${optList("All domains", d.domains, dom)}</select>
+      <select id="vproc" aria-label="Procedure Type">${optList("All procedures", d.procedures, proc)}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Domain &amp; Group</th><th>Procedure</th><th>Variation Request, Conditions &amp; Requirements</th><th>Links</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No variation rules match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#vq").value.trim(), $("#vdom").value, $("#vproc").value); };
+  let t; $("#vq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#vdom").onchange = go; $("#vproc").onchange = go;
+}
+
+async function pageFeeServices(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA Services Directory…</p>`;
+  const q = hashParam(arg, "q"), dir = hashParam(arg, "directorate");
+  const apiUrl = `/api/services/fees?q=${encodeURIComponent(q)}&directorate=${encodeURIComponent(dir)}&limit=500`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>EDA Services Directory</h2>${edaSubNav("fees")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nd) => "#/eda-services?" + [nd && "directorate=" + encodeURIComponent(nd), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const dirOpts = `<option value="">All Central Administrations (${num(d.all_total || d.total)})</option>` + (d.directorates || []).map(x => `<option value="${esc(x.name)}" ${x.name === dir ? "selected" : ""}>${esc(x.name)} (${num(x.count)})</option>`).join("");
+  const rowsHtml = (d.rows || []).map(r => `<tr>
+    <td><b>${esc(r.service_name || "")}</b></td>
+    <td>${esc(r.directorate_name || "")}</td>
+    <td class="meta">${d.source_url ? ext(d.source_url, "Check fee on EDA ↗") : ""}</td>
+  </tr>`).join("");
+  P.innerHTML = `
+    <h2>In Return for EDA's Services ${pageTools(apiUrl, "eda_services_directory")}</h2>
+    <p class="meta">Official EDA regulatory service catalog across Central Administrations. Exact EGP/FX fee amounts require entering the verification code directly on
+      ${d.source_url ? ext(d.source_url, "EDAservices.aspx ↗") : "EDA"} (${d.fetched_at ? `Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("fees")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "services indexed")}
+      ${tile(num((d.directorates || []).length), "Central Administrations")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="fq" aria-label="Search EDA services" placeholder="Search service name or administration (Arabic/English)…" style="flex:1" value="${esc(q)}">
+      <select id="fdir" aria-label="Central Administration" style="max-width:420px">${dirOpts}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Service</th><th>Central Administration</th><th>Fee Lookup</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No services match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#fq").value.trim(), $("#fdir").value); };
+  let t; $("#fq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#fdir").onchange = go;
+}
+
+async function pageReception(arg){
+  const P = $("#page");
+  P.innerHTML = `<p class="meta">Loading EDA Reception forms…</p>`;
+  const q = hashParam(arg, "q"), admin = hashParam(arg, "admin");
+  const apiUrl = `/api/services/reception?q=${encodeURIComponent(q)}&admin=${encodeURIComponent(admin)}`;
+  let d;
+  try { d = await get(apiUrl); }
+  catch(e){ P.innerHTML = `<h2>EDA Reception</h2>${edaSubNav("reception")}<p class="note">${esc(e.message)}</p>`; return; }
+  const hrefFor = (nq, nad) => "#/reception?" + [nad && "admin=" + encodeURIComponent(nad), nq && "q=" + encodeURIComponent(nq)].filter(Boolean).join("&");
+  const adminOpts = `<option value="">All administrations (${num(d.all_total || d.total)})</option>`
+    + (d.admins || []).map(a => `<option value="${esc(a.name)}" ${a.name === admin ? "selected" : ""}>${esc(a.name)} (${num(a.count)})</option>`).join("");
+  const rowsHtml = (d.rows || []).map(r => `<tr>
+      <td><b>${esc(r.form_name || "")}</b>${r.sheet_id ? ` <span class="meta">#${esc(r.sheet_id)}</span>` : ""}
+        <div class="meta">${esc(r.department || "")}</div></td>
+      <td>${esc(r.central_admin || "")}</td>
+      <td><span class="tag">${esc(r.schedule_date || "—")}</span> ${r.schedule_time ? `<span class="meta">${esc(r.schedule_time)}</span>` : ""}</td>
+      <td>${r.form_url ? ext(r.form_url, "Open form ↗") : ""}</td>
+    </tr>`).join("");
+  P.innerHTML = `
+    <h2>EDA Reception ${pageTools(apiUrl, "eda_reception")}</h2>
+    <p class="meta">Official Egyptian Drug Authority reception, booking and submission forms directory
+      (${d.source_url ? ext(d.source_url, "Google Sheet source ↗") : ""}${d.csv_url ? " · " + ext(d.csv_url, "CSV export ↗") : ""}${d.fetched_at ? ` · Snapshot: ${esc(d.fetched_at)}` : ""}).</p>
+    ${edaSubNav("reception")}
+    <div class="tiles">
+      ${tile(num(d.all_total || d.total), "total forms indexed")}
+      ${tile(num((d.admins || []).length), "Central Administrations")}
+      ${tile(num(d.total), "matching current filter")}
+    </div>
+    <div class="toolbar">
+      <input type="search" id="rq" aria-label="Search EDA Reception forms" placeholder="Search form name, department, administration…" style="flex:1" value="${esc(q)}">
+      <select id="radmin" aria-label="Central Administration" style="max-width:420px">${adminOpts}</select>
+    </div>
+    ${rowsHtml ? `<div class="sub"><table><thead><tr><th>Form</th><th>Central Administration</th><th>Schedule</th><th>Link</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="meta">No forms match this filter.</p>`}`;
+  const go = () => { location.hash = hrefFor($("#rq").value.trim(), $("#radmin").value); };
+  let t; $("#rq").oninput = () => { clearTimeout(t); t = setTimeout(go, 300); };
+  $("#radmin").onchange = go;
+}
+
 // ---------------------------------------------------------------- router
 function route(){
   const rawH = location.hash.replace(/^#\/?/, "");
@@ -2490,7 +3435,9 @@ function route(){
   $("#filters").style.display = drugs ? "" : "none";
   const v = drugs ? "drugs" : view;
   const navv = {ingredient: "ingredients", company: "companies", manufacturer: "companies", group: "companies", pathway: "pathways",
-                condition: "conditions", compare: location.hash.includes("/compare/ingredients") ? "cmping" : "compare"}[v] || v;
+                condition: "conditions", gene: "pgx", clinvar: "pgx", inspections: "reception", similars: "reception", monograph: "reception",
+                variations: "reception", "eda-services": "reception",
+                compare: location.hash.includes("/compare/ingredients") ? "cmping" : "compare"}[v] || v;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === navv));
   document.querySelectorAll("details.morenav").forEach(mn => { mn.open = false; mn.classList.toggle("on", !!mn.querySelector("a.on")); });
   if(!window._menusWired){ window._menusWired = true;  // one menu open at a time
@@ -2513,11 +3460,24 @@ function route(){
   else if(view === "conditions") pageConditions(arg);
   else if(view === "condition") pageCondition(arg);
   else if(view === "ontology") pageOntology(arg);
+  else if(view === "geo") pageGeo(arg);
+  else if(view === "pgx") pagePgx(arg);
+  else if(view === "gene") pageGene(arg);
+  else if(view === "clinvar") pageClinvar(arg);
+  else if(view === "atlas") pageAtlas(arg);
   else if(view === "compare") pageCompare(arg);
   else if(view === "stats") pageStats();
   else if(view === "market") pageMarket(arg);
   else if(view === "antibiotics") pageAntibiotics();
   else if(view === "regulatory") pageRegulatory();
+  else if(view === "reception") pageReception(arg);
+  else if(view === "api-tool") pageApiTool();
+  else if(view === "pharmacies") pagePharmacies(arg);
+  else if(view === "inspections"){ arg && arg.startsWith("gcp") ? pageGcpInspections(arg.replace(/^gcp\/?/, "")) : pageBiologicalInspections(arg); }
+  else if(view === "similars") pageSimilars(arg);
+  else if(view === "monograph") pageMonograph(arg);
+  else if(view === "variations") pageVariations(arg);
+  else if(view === "eda-services") pageFeeServices(arg);
   else if(view === "controlled") pageControlled();
   else if(view === "chem"){ const [m, ...r] = arg.split("/"); pageChem(m || "sub", r.join("/")); }
   else if(view === "changes") pageChanges(arg);
