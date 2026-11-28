@@ -1013,7 +1013,6 @@ const answers = {
   "/api/genomics/gwas": p => apiGenomicsGwas(p.get("q") || ""),
   "/api/genomics/gene-profile": p => apiGenomicsGeneProfile(p.get("symbol") || ""),
   "/api/services/reception": p => apiServicesReception(p),
-  "/api/services/dashboards": () => load("services/dashboards.json"),
   "/api/services/bio-inspections": p => apiServicesBioInspections(p),
   "/api/services/gcp-inspections": p => apiServicesGcpInspections(p),
   "/api/services/pharmacies": p => apiServicesPharmacies(p),

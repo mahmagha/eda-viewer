@@ -7,7 +7,7 @@
 <meta property="og:type" content="website"><meta property="og:title" content="Search the Egypt drug register: viewer (unofficial)">
 <meta property="og:description" content="Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة."><meta property="og:url" content="https://mahmagha.github.io/eda-viewer/app/">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "Egypt drug register search (unofficial)", "url": "https://mahmagha.github.io/eda-viewer/", "inLanguage": ["en", "ar"]}, {"@context": "https://schema.org", "@type": "Dataset", "name": "Egyptian Drug Authority product register (unofficial copy)", "description": "Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة.", "url": "https://mahmagha.github.io/eda-viewer/", "dateModified": "2026-11-28", "isAccessibleForFree": true, "keywords": ["Egypt", "drugs", "medicines", "EDA", "drug register", "active ingredient", "pharmacy"], "creditText": "Egyptian Drug Authority public search; PubChem; Wikidata; ChEMBL; WHO"}]</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "Egypt drug register search (unofficial)", "url": "https://mahmagha.github.io/eda-viewer/", "inLanguage": ["en", "ar"]}, {"@context": "https://schema.org", "@type": "Dataset", "name": "Egyptian Drug Authority product register (unofficial copy)", "description": "Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة.", "url": "https://mahmagha.github.io/eda-viewer/", "dateModified": "2026-11-29", "isAccessibleForFree": true, "keywords": ["Egypt", "drugs", "medicines", "EDA", "drug register", "active ingredient", "pharmacy"], "creditText": "Egyptian Drug Authority public search; PubChem; Wikidata; ChEMBL; WHO"}]</script>
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#1a5fcf">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -298,7 +298,6 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
         <a href="#/monograph" data-v="monograph">Herbal Monograph</a>
         <a href="#/variations" data-v="variations">Variation Tool</a>
         <a href="#/eda-services" data-v="eda-services">EDA Services &amp; Fees</a>
-        <a href="#/api-tool" data-v="api-tool">API Searching Tool</a>
         <a href="#/pharmacies" data-v="pharmacies">Egyptian Pharmacies</a>
       </div></details>
       <details class="morenav"><summary>Clinical ▾</summary><div class="menu">
@@ -388,7 +387,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261128235943"></script>
+<script src="static_api.js?v=20261129000622"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -847,7 +846,7 @@ async function pageIngredients(){
   const P = $("#page");
   P.innerHTML = `<h2>Ingredients</h2>
     <p class="meta">Every active ingredient in the EDA records, grouped by compound (salts and hydrates count as their parent).
-      Open one for its identifiers and products, or pick several to find combination products · <a href="#/api-tool">EDA API Searching Tool (Looker Studio) ›</a></p>
+      Open one for its identifiers and products, or pick several to find combination products.</p>
     <div class="note" id="combo"></div>
     <div class="toolbar"><input type="search" id="iq" aria-label="Find an ingredient" placeholder="Find an ingredient: paracetamol, amoxicillin, ginkgo…" style="flex:1"></div>
     <div id="ilist"><p class="meta">Loading…</p></div>`;
@@ -2084,7 +2083,7 @@ async function pageMarket(type){
       ${cols.map(c => `<td class="${c[2]||""}">${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   P.innerHTML = `<h2>Market and supply ${pageTools("/api/market?type=" + encodeURIComponent(type||""), "market_supply")}</h2>
     <p class="meta">Active ingredients in products with a valid licence. Companies in the same corporate group count as one supplier.
-      Essential medicines (WHO list) are listed first. No prices are used · <a href="#/api-tool">EDA API Searching Tool ›</a> · <a href="#/inspections/biological">Biological Facility Inspections ›</a></p>
+      Essential medicines (WHO list) are listed first. No prices are used · <a href="#/inspections/biological">Biological Facility Inspections ›</a></p>
     <div class="tabs">${["", ...["human","veterinary","biological","herbal"]].map(t => `<a class="btn ${t === (type||"") ? "primary" : ""}" href="#/market/${t}">${t || "All medicines"}</a>`).join("")}</div>
     <div class="tiles">${tile(num(d.ingredients), "active ingredients")}${tile(num(d.single_source_total), "with a single supplier")}
       ${tile(num(d.import_only_total), "imported only (no local manufacturer)")}${tile(num(d.not_marketed_total), "product groups registered but none marketed")}</div>
@@ -2374,8 +2373,7 @@ Object.assign(AR, {
   "molecular weight": "الوزن الجزيئي", "Lipinski rule of five": "قاعدة ليبينسكي الخماسية", "passes": "مستوفاة",
   "EDA Portals": "بوابات الهيئة", "EDA Reception": "استقبال هيئة الدواء", "Open form ↗": "فتح النموذج ↗",
   "All administrations": "كل الإدارات المركزية", "Central Administration": "الإدارة المركزية", "Schedule": "المواعيد",
-  "API Searching Tool": "أداة البحث عن المواد الفعالة", "Egyptian Pharmacies": "الصيدليات المصرية",
-  "Open in Looker Studio ↗": "فتح في Looker Studio ↗", "Abroad status": "الوضع بالخارج",
+  "Egyptian Pharmacies": "الصيدليات المصرية", "Abroad status": "الوضع بالخارج",
   "Biological Inspection": "تفتيش المستحضرات الحيوية", "All countries": "كل الدول", "All statuses": "كل الحالات",
   "GMP Status": "حالة شهادة GMP", "Compliance & Regulatory Action": "الامتثال والإجراء التنظيمي",
   "GCP Inspection": "تفتيش الممارسات السريرية (GCP)", "All decisions": "كل القرارات", "All phases": "كل المراحل",
@@ -3060,37 +3058,10 @@ function edaSubNav(on){
     ["monograph", "#/monograph", "Herbal Monograph"],
     ["variations", "#/variations", "Variation Tool"],
     ["fees", "#/eda-services", "EDA Services"],
-    ["api-tool", "#/api-tool", "API Searching Tool"],
     ["regulatory", "#/regulatory", "Abroad status"],
   ];
   return `<div class="cmp-mode-bar" style="margin-bottom:14px">${tabs.map(([k, href, label]) =>
     `<button class="cmp-mode-btn ${k === on ? "on" : ""}" onclick="location.hash='${href}'">${label}</button>`).join("")}</div>`;
-}
-
-function lookerCard(dash){
-  if(!dash) return `<p class="note">Dashboard metadata unavailable.</p>`;
-  return `
-    <div class="toolbar">
-      <a class="btn primary" href="${esc(dash.source_url)}" target="_blank" rel="noopener noreferrer">Open in Looker Studio ↗</a>
-      <span class="meta">Source: Google Looker Studio dashboard · If blocked inside an iframe by browser cookies or owner permissions, use the external link button.</span>
-    </div>
-    <div style="border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);margin-top:8px">
-      <iframe src="${esc(dash.embed_url)}" title="${esc(dash.title)}" style="width:100%;height:76vh;min-height:580px;border:0;display:block" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-    </div>`;
-}
-
-async function pageApiTool(){
-  const P = $("#page");
-  P.innerHTML = `<p class="meta">Loading API Searching Tool…</p>`;
-  let d;
-  try { d = await get("/api/services/dashboards"); }
-  catch(e){ P.innerHTML = `<h2>API Searching Tool</h2>${edaSubNav("api-tool")}<p class="note">${esc(e.message)}</p>`; return; }
-  const dash = d.dashboards && d.dashboards.api_tool;
-  P.innerHTML = `
-    <h2>API Searching Tool</h2>
-    <p class="meta">${esc((dash && dash.description) || "")} · Cross-reference with <a href="#/ingredients">Ingredients</a> and <a href="#/market">Market &amp; supply</a>.</p>
-    ${edaSubNav("api-tool")}
-    ${lookerCard(dash)}`;
 }
 
 async function pagePharmacies(arg){
@@ -3098,11 +3069,7 @@ async function pagePharmacies(arg){
   P.innerHTML = `<p class="meta">Loading Egyptian Pharmacies &amp; inspection registry…</p>`;
   const q = hashParam(arg, "q"), gov = hashParam(arg, "gov"), ptype = hashParam(arg, "ptype"), compliance = hashParam(arg, "compliance");
   const apiUrl = `/api/services/pharmacies?q=${encodeURIComponent(q)}&gov=${encodeURIComponent(gov)}&ptype=${encodeURIComponent(ptype)}&compliance=${encodeURIComponent(compliance)}&limit=150`;
-  const [dashRes, ph] = await Promise.all([
-    get("/api/services/dashboards").catch(() => ({dashboards: {}})),
-    get(apiUrl).catch(() => ({all_total: 0, total: 0, governorates: [], types: [], compliances: [], rows: []})),
-  ]);
-  const dash = dashRes.dashboards && dashRes.dashboards.egyptian_pharmacies;
+  const ph = await get(apiUrl).catch(() => ({all_total: 0, total: 0, governorates: [], types: [], compliances: [], rows: []}));
   const hrefFor = (nq, ng, nt, nc) => "#/pharmacies?" + [
     ng && "gov=" + encodeURIComponent(ng), nt && "ptype=" + encodeURIComponent(nt),
     nc && "compliance=" + encodeURIComponent(nc), nq && "q=" + encodeURIComponent(nq)
@@ -3122,7 +3089,7 @@ async function pagePharmacies(arg){
   }).join("");
   P.innerHTML = `
     <h2>Egyptian Pharmacies &amp; Inspections ${pageTools(apiUrl, "eda_pharmacies_inspections")}</h2>
-    <p class="meta">Official EDA Pharmacy Inspection Directory (${ph.source_url ? ext(ph.source_url, "EDAPharmacy ↗") : ""}${ph.fetched_at ? ` · Snapshot: ${esc(ph.fetched_at)}` : ""}) paired with the Looker Studio analytics dashboard.</p>
+    <p class="meta">Official EDA Pharmacy Inspection Directory (${ph.source_url ? ext(ph.source_url, "EDAPharmacy ↗") : ""}${ph.fetched_at ? ` · Snapshot: ${esc(ph.fetched_at)}` : ""}).</p>
     ${edaSubNav("pharmacies")}
     <div class="tiles">
       ${tile(num(ph.all_total || ph.total), "total pharmacy inspection records")}
@@ -3138,8 +3105,7 @@ async function pagePharmacies(arg){
     </div>
     ${rowsHtml ? `<p class="meta">Showing ${num((ph.rows || []).length)} of ${num(ph.total)} records${ph.total > (ph.rows || []).length ? " (refine filters above to narrow results)" : ""}.</p>
       <div class="sub"><table><thead><tr><th>Pharmacy &amp; License</th><th>Governorate &amp; Address</th><th>Inspection</th><th>Compliance &amp; Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
-      : `<p class="meta">No pharmacy inspection records match this filter.</p>`}
-    <details class="ph" style="margin-top:16px"><summary>Looker Studio Dashboard: Egyptian Pharmacies</summary>${lookerCard(dash)}</details>`;
+      : `<p class="meta">No pharmacy inspection records match this filter.</p>`}`;
   const go = () => { location.hash = hrefFor($("#pq").value.trim(), $("#pgov").value, $("#ptype").value, $("#pcomp").value); };
   let t; $("#pq").oninput = () => { clearTimeout(t); t = setTimeout(go, 350); };
   $("#pgov").onchange = go; $("#ptype").onchange = go; $("#pcomp").onchange = go;
@@ -3607,7 +3573,6 @@ function route(){
   else if(view === "antibiotics") pageAntibiotics();
   else if(view === "regulatory") pageRegulatory();
   else if(view === "reception") pageReception(arg);
-  else if(view === "api-tool") pageApiTool();
   else if(view === "pharmacies") pagePharmacies(arg);
   else if(view === "inspections"){ arg && arg.startsWith("gcp") ? pageGcpInspections(arg.replace(/^gcp\/?/, "")) : pageBiologicalInspections(arg); }
   else if(view === "similars") pageSimilars(arg);
