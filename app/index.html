@@ -176,11 +176,20 @@ details.morenav .menu a:hover{background:var(--accent-soft)}
   #filtbtn{display:inline-block}
   .filters:not(.open) > :not(#q):not(#filtbtn):not(#active){display:none!important}
   #q{min-width:0}
-  .topbar{padding:8px 10px 0}
-  nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
-  nav a,details.morenav summary{padding:8px 9px;white-space:nowrap}
+  .topbar{padding:8px 10px 4px;gap:4px 8px}
+  .topbar h1{order:1}
+  #langbtn{order:2;margin-inline-start:auto}
+  nav{order:3;flex:1 1 100%;width:100%;flex-wrap:wrap;overflow-x:visible;gap:2px}
+  nav a,details.morenav summary{padding:6px 8px;font-size:13.5px;white-space:nowrap}
   details.morenav{position:static}
   details.morenav .menu{position:fixed;inset-inline:10px;top:auto;min-width:0}  /* phones: open menu spans the screen, never off its edge */
+  .cmp-mode-bar{gap:6px;margin-bottom:12px;padding-bottom:8px}
+  .cmp-mode-btn{padding:5px 10px;font-size:12.5px}
+  .tiles{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0}
+  .tile{padding:9px 11px}
+  .tile .v{font-size:20px}
+  .toolbar>input[type=search]{flex:1 1 100%!important;width:100%;min-width:0}
+  .toolbar>select{flex:1 1 135px;max-width:100%}
   .filters{padding:8px 10px;gap:6px}
   .filters select,.filters input{max-width:100%;flex:1 1 140px}
   header{position:static}
@@ -237,8 +246,9 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
 .pearl-box{background:var(--ok-soft);border-inline-start:3px solid var(--ok);padding:8px 12px;border-radius:4px;margin:8px 0;font-size:12px}
 .mol-chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:4px 6px 4px 0}
 .mol-count{font-size:11px;background:var(--accent-soft);color:var(--accent);padding:2px 6px;border-radius:10px;font-weight:600}
-.cmp-mode-bar{display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
-.cmp-mode-btn{padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500}
+.cmp-mode-bar{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.cmp-mode-btn{padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font-weight:500;font-size:13px;line-height:1.3;white-space:nowrap}
+.cmp-mode-btn:hover{background:var(--accent-soft);border-color:var(--accent)}
 .cmp-mode-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cond-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
 .cond-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;cursor:pointer;transition:border-color .15s,box-shadow .15s;display:flex;flex-direction:column}
@@ -369,7 +379,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261128214019"></script>
+<script src="static_api.js?v=20261128232057"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2704,25 +2714,28 @@ async function pageGeo(arg){
   P.innerHTML = `<p class="meta">Loading NCBI GEO Explorer…</p>`;
   const q = hashParam(cleanArg, "q"), et = hashParam(cleanArg, "type"), org = hashParam(cleanArg, "org"), gdstype = hashParam(cleanArg, "gdstype"), page = Math.max(0, +hashParam(cleanArg, "page") || 0);
   const [st, res] = await Promise.all([
-    get("/api/geo/stats").catch(() => ({ready: false, records: 0, featured: []})),
+    get("/api/geo/stats").catch(() => ({ready: false, records: 0, ncbi_series_datasets: 306106, featured: []})),
     q ? get(`/api/geo/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(et)}&org=${encodeURIComponent(org)}&gdstype=${encodeURIComponent(gdstype)}&page=${page}&live=1`)
       : get(`/api/geo/search?type=${encodeURIComponent(et)}&org=${encodeURIComponent(org)}&gdstype=${encodeURIComponent(gdstype)}&page=${page}&live=0`),
   ]);
   const rows = (q || et || org || gdstype || page) ? (res.rows || []) : ((res.rows && res.rows.length) ? res.rows : (st.featured || []));
+  const totalHits = +(res.total || rows.length), perPage = 20, totalPages = Math.max(1, Math.ceil(totalHits / perPage));
+  const shownFrom = rows.length ? (page * perPage + 1) : 0, shownTo = page * perPage + rows.length;
   const hrefFor = (nq, nt, no, np) => "#/geo?" + [nt && "type=" + encodeURIComponent(nt), no && "org=" + encodeURIComponent(no), nq && "q=" + encodeURIComponent(nq), np && "page=" + np].filter(Boolean).join("&");
-  const quick = [["Atorvastatin", "atorvastatin"], ["Metformin", "metformin"], ["Type 2 diabetes", "type 2 diabetes"], ["Psoriasis", "psoriasis"], ["GSE353999", "GSE353999"]]
+  const quick = [["Atorvastatin", "atorvastatin"], ["Metformin", "metformin"], ["Type 2 diabetes", "type 2 diabetes"], ["Breast cancer", "breast cancer"], ["Psoriasis", "psoriasis"], ["GSE353999", "GSE353999"]]
     .map(([lbl, term]) => `<a class="chip" href="#/geo?q=${encodeURIComponent(term)}">${esc(lbl)}</a>`).join(" ");
   P.innerHTML = `
     <h2>Gene Expression Omnibus (NCBI GEO)</h2>
-    <p class="meta">Functional genomics &amp; transcriptomics datasets linked to active ingredients and human conditions (${ext("https://www.ncbi.nlm.nih.gov/geo/", "NCBI GEO ↗")}). Reference research metadata only, not medical advice.</p>
+    <p class="meta">Search across all <b>${num(st.ncbi_series_datasets || 306106)}+</b> GEO Series &amp; DataSets (${num(st.ncbi_all_records || 9197105)}+ total records on ${ext("https://www.ncbi.nlm.nih.gov/geo/", "NCBI GEO ↗")}) or browse ${num(st.records || 0)} pre-indexed studies linked to Egyptian drug ingredients and human conditions. Reference research metadata only, not medical advice.</p>
     ${clinicalSubNav("geo")}
     <div class="tiles">
-      ${tile(num(st.records || 0), "cached GEO studies")}
+      ${tile(num(st.ncbi_series_datasets || 306106) + "+", "NCBI GEO studies (live search)")}
+      ${tile(num(st.records || 0), "pre-indexed offline studies")}
       ${tile(num(st.ingredients_linked || 0), "ingredients linked")}
       ${tile(num(st.conditions_linked || 0), "conditions linked")}
     </div>
     <div class="toolbar">
-      <input type="search" id="geoq" aria-label="Search NCBI GEO" placeholder="Search drug, disease, gene or accession (GSE..., GDS...)…" style="flex:1" value="${esc(q)}">
+      <input type="search" id="geoq" aria-label="Search NCBI GEO" placeholder="Search ANY drug, disease, gene or accession across 306k+ GEO studies…" style="flex:1" value="${esc(q)}">
       <select id="geotype" aria-label="Entry type">
         <option value="">Series &amp; DataSets</option>
         <option value="GSE" ${et === "GSE" ? "selected" : ""}>GSE Series</option>
@@ -2737,8 +2750,8 @@ async function pageGeo(arg){
       </select>
       <button class="primary" id="geogo">Search GEO</button>
     </div>
-    <p class="meta">Try: ${quick}</p>
-    ${rows.length ? `<p class="meta">${num(res.total || rows.length)} ${res.live ? "live NCBI GEO hits" : "cached studies"}</p>
+    <p class="meta">Try live search: ${quick}</p>
+    ${rows.length ? `<p class="meta">Showing <b>${num(shownFrom)}–${num(shownTo)}</b> of <b>${num(totalHits)}</b> ${res.live ? "live NCBI GEO studies" : "pre-indexed studies"}${!q ? " · type any term above to query all " + num(st.ncbi_series_datasets || 306106) + "+ NCBI GEO studies live" : ""}</p>
       <div class="sub"><table><thead><tr><th>Accession</th><th>Title &amp; Summary</th><th>Organism &amp; Study Type</th><th class="num">Samples</th><th>Links</th></tr></thead><tbody>
       ${rows.map(r => `<tr>
         <td><a href="#/geo/${esc(r.accession)}"><b>${esc(r.accession)}</b></a><div class="meta"><span class="tag">${esc(r.entry_type || "")}</span> ${esc(r.pdat || "")}</div></td>
@@ -2746,13 +2759,16 @@ async function pageGeo(arg){
         <td><span class="tag ${r.taxon && r.taxon.includes("Homo sapiens") ? "ok" : ""}">${esc(r.taxon || "—")}</span><div class="meta">${esc(r.gdstype || "")}</div></td>
         <td class="num">${num(r.n_samples || 0)}</td>
         <td class="meta">${ext(r.ncbi_url, "NCBI ↗")}${r.geo2r_url ? "<br>" + ext(r.geo2r_url, "GEO2R ↗") : ""}${r.ftplink ? "<br>" + ext(r.ftplink, "HTTPS ↗") : ""}</td>
-      </tr>`).join("")}</tbody></table></div>`
-      : `<p class="meta">Enter a search term above or pick an organism filter to query NCBI GEO.</p>`}
+      </tr>`).join("")}</tbody></table></div>
+      ${totalPages > 1 ? `<div class="pager"><button id="geoprev" type="button" ${page <= 0 ? "disabled" : ""}>← Prev</button><span>Page ${num(page + 1)} of ${num(totalPages)}</span><button id="geonext" type="button" ${page + 1 >= totalPages ? "disabled" : ""}>Next →</button></div>` : ""}`
+      : `<p class="meta">No cached hits for that filter — click Search GEO or enter any drug, disease, or gene above to query all ${num(st.ncbi_series_datasets || 306106)}+ studies live on NCBI GEO.</p>`}
     <div id="geo-biostudies"></div>`;
   const run = () => { location.hash = hrefFor($("#geoq").value.trim(), $("#geotype").value, $("#geoorg").value, 0); };
   $("#geogo").onclick = run;
   $("#geoq").onkeydown = e => { if(e.key === "Enter") run(); };
   $("#geotype").onchange = run; $("#geoorg").onchange = run;
+  if($("#geoprev")) $("#geoprev").onclick = () => { if(page > 0) location.hash = hrefFor(q, et, org, page - 1); };
+  if($("#geonext")) $("#geonext").onclick = () => { if(page + 1 < totalPages) location.hash = hrefFor(q, et, org, page + 1); };
   if(q && !/^(GSE|GDS|GPL|GSM)\d+$/i.test(q)){
     get(`/api/genomics/biostudies?q=${encodeURIComponent(q)}&limit=8`).then(bs => {
       const box = $("#geo-biostudies");

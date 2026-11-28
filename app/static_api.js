@@ -688,22 +688,24 @@ async function geoRelatedIngs(title, summary){
   return hits;
 }
 async function apiGeoSearch(p){
-  const q = (p.get("q") || "").trim(), et = (p.get("type") || "").trim(), org = (p.get("org") || "").trim(), pg = Math.max(0, +(p.get("page") || 0));
+  const q = (p.get("q") || "").trim(), et = (p.get("type") || "").trim(), org = (p.get("org") || "").trim(), gt = (p.get("gdstype") || "").trim(), pg = Math.max(0, +(p.get("page") || 0));
   if(/^(GSE|GDS|GPL|GSM)\d+$/i.test(q)){
     const rec = await apiGeoRecord(q.toUpperCase());
-    return rec ? {total: 1, page: 0, live: true, query: q, rows: [rec]} : {total: 0, page: 0, live: true, query: q, rows: []};
+    return rec && !Array.isArray(rec) ? {total: 1, page: 0, live: true, query: q, rows: [rec]} : {total: 0, page: 0, live: true, query: q, rows: []};
   }
   if(q){
     const parts = [q, et ? `${et.toLowerCase()}[Entry Type]` : "(gse[Entry Type] OR gds[Entry Type])"];
     if(org) parts.push(`"${org}"[Organism]`);
+    if(gt) parts.push(`"${gt}"[DataSet Type]`);
     const term = parts.join(" AND ");
     try { const l = await liveGeoSearch(term, 20, pg * 20); return {total: l.total, page: pg, live: true, query: term, rows: l.rows}; }
     catch(e){}
   }
-  const sum = await load("geo/summary.json").catch(() => ({featured: []}));
-  let rows = sum.featured || [];
+  const br = await load("geo/browse.json").catch(() => null);
+  let rows = (br && br.rows) || (await load("geo/summary.json").catch(() => ({featured: []}))).featured || [];
   if(et) rows = rows.filter(r => r.entry_type === et.toUpperCase());
   if(org) rows = rows.filter(r => (r.taxon || "").toLowerCase().includes(org.toLowerCase()));
+  if(gt) rows = rows.filter(r => (r.gdstype || "").toLowerCase().includes(gt.toLowerCase()));
   if(q) rows = rows.filter(r => [r.accession, r.title, r.summary].some(v => (v || "").toLowerCase().includes(q.toLowerCase())));
   return {total: rows.length, page: pg, live: false, query: q, rows: rows.slice(pg * 20, (pg + 1) * 20)};
 }
