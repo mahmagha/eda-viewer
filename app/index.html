@@ -13,9 +13,11 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='#1a5fcf'/%3E%3Cg transform='rotate%28-45 32 32%29'%3E%3Crect x='12' y='22' width='40' height='20' rx='10' fill='#ffffff'/%3E%3Cpath d='M32 22h10a10 10 0 0 1 0 20H32z' fill='#bcd3fb'/%3E%3Cpath d='M32 22v20' stroke='#1a5fcf' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-:root{--bg:#f6f7f9;--panel:#fff;--text:#1d2330;--muted:#677084;--line:#e1e4ea;--accent:#1a5fcf;--accent-soft:#e8f0fe;--err:#c62828;--err-soft:#fdecea;--ok:#1a7f37;--ok-soft:#e6f4ea;--track:#eef0f4;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#14171c;--panel:#1c2027;--text:#e6e9ef;--muted:#98a1b3;--line:#2c323c;--accent:#5b9dff;--accent-soft:#1f2b40;--err:#ff7b72;--err-soft:#3a1f1f;--ok:#56d364;--ok-soft:#1b3326;--track:#262b34}}
+:root{--bg:#f6f7f9;--panel:#fff;--text:#1d2330;--muted:#677084;--line:#e1e4ea;--accent:#1a5fcf;--accent-soft:#e8f0fe;--err:#c62828;--err-soft:#fdecea;--ok:#1a7f37;--ok-soft:#e6f4ea;--track:#eef0f4;--on-accent:#fff;--field:#7a8293;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--panel:#1c2027;--text:#e6e9ef;--muted:#98a1b3;--line:#2c323c;--accent:#5b9dff;--accent-soft:#1f2b40;--err:#ff7b72;--err-soft:#3a1f1f;--ok:#56d364;--ok-soft:#1b3326;--track:#262b34;--on-accent:#0b1220;--field:#6b7385}}
 *{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--hdr,132px) + 8px)}
+@media (max-width:1100px),(max-height:700px){html{scroll-padding-top:0}}
 [hidden]{display:none!important}
 body{margin:0;font:15px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
@@ -28,11 +30,12 @@ nav a:hover{text-decoration:none;color:var(--text)}
 nav a.on{color:var(--accent);border-bottom-color:var(--accent)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 input,select,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+input:not([type=checkbox]):not([type=radio]),select{border-color:var(--field)}
 input[type=search]{flex:1;min-width:220px}
 input[type=checkbox]{padding:0}
 button,.btn{cursor:pointer;display:inline-block;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--panel);color:var(--text)}
 .btn:hover{text-decoration:none;background:var(--accent-soft)}
-button.primary,.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary,.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 button:disabled{opacity:.4;cursor:default}
 select{max-width:220px}
 label.chk{display:flex;gap:6px;align-items:center;color:var(--text);min-height:32px}
@@ -50,7 +53,8 @@ fieldset.chkgroup>legend{padding:0 2px;margin-bottom:2px;font-size:12px;font-wei
 .stats{color:var(--muted);font-size:13px;width:100%;padding:0 16px 8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;gap:6px;align-items:center;background:var(--accent-soft);color:var(--text);border-radius:14px;padding:3px 10px;font-size:13px}
-.chip button{border:0;background:none;padding:0;color:var(--muted);font-size:15px;line-height:1}
+.chip button{border:0;background:none;padding:0;color:var(--muted);font-size:15px;line-height:1;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;margin-inline-end:-6px}
+.chip button:hover{background:var(--line);color:var(--text)}
 .chip .n{color:var(--muted);font-size:12px}
 main{padding:16px}
 #view-drugs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
@@ -64,7 +68,7 @@ main{padding:16px}
 .sortbtn{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;border-radius:4px;min-height:28px}
 .sortbtn:hover{color:var(--text)}
 .sortbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sortbtn .arr{font-size:11px;opacity:.8}
+.sortbtn .arr{font-size:12px;opacity:.8}
 #list td.tn a{color:inherit;font-weight:600}
 /* small drop-down menus in the list bar */
 details.dd{position:relative}
@@ -150,7 +154,7 @@ details.ph{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margi
 details.ph summary{cursor:pointer;font-weight:600}
 details.ph .it{margin:8px 0;white-space:pre-line;unicode-bidi:plaintext}
 .src{color:var(--muted);font-size:12px}
-.cmpbtn{font-size:12px;padding:2px 8px}
+.cmpbtn{font-size:12px;padding:2px 8px;min-width:28px;min-height:26px}
 .cmp-t td,.cmp-t th{min-width:180px}
 .cmp-t td.diff{background:var(--accent-soft)}
 .cmp-t th.rowh{min-width:140px;position:sticky;left:0;background:var(--bg)}
@@ -170,6 +174,11 @@ details.morenav .menu{position:absolute;inset-inline-end:0;top:100%;background:v
 details.morenav:not([open]) .menu,details.dd:not([open]) .ddmenu{display:none}  /* closed menus take no room (they widened phone pages) */
 details.morenav .menu a{border-bottom:0;padding:7px 10px;border-radius:6px}
 details.morenav .menu a:hover{background:var(--accent-soft)}
+details.morenav .menu.cols{grid-template-columns:repeat(3,max-content);gap:4px 12px;inset-inline-end:auto;inset-inline-start:0}
+details.morenav .menu.cols a{white-space:nowrap}
+.mgroup{display:grid;align-content:start}
+.mhead{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:6px 10px 4px}
+@media (max-width:900px){details.morenav .menu.cols{grid-template-columns:1fr;max-height:70vh;overflow:auto}}
 #filtbtn{display:none}
 /* phones */
 @media (max-width:700px){
@@ -235,37 +244,37 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
 .pathway-card .p-guideline{font-size:12px;color:var(--muted);margin-top:auto}
 .pathway-spec-bar{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px}
 .pathway-spec-btn{padding:5px 12px;border-radius:16px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px;color:var(--text)}
-.pathway-spec-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pathway-spec-btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .target-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0 20px}
 .target-card{background:var(--panel);border:1px solid var(--line);border-inline-start:4px solid var(--accent);padding:10px 14px;border-radius:4px}
-.target-param{font-weight:600;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.target-param{font-weight:600;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
 .target-val{font-size:13px;margin-top:3px;font-weight:500}
 .step-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
 .step-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.step-badge{background:var(--accent);color:#fff;font-weight:700;font-size:11px;padding:3px 9px;border-radius:12px;text-transform:uppercase}
+.step-badge{background:var(--accent);color:var(--on-accent);font-weight:700;font-size:12px;padding:3px 9px;border-radius:12px;text-transform:uppercase}
 .class-box{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-top:12px;background:var(--bg)}
 .pearl-box{background:var(--ok-soft);border-inline-start:3px solid var(--ok);padding:8px 12px;border-radius:4px;margin:8px 0;font-size:12px}
 .mol-chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:4px 6px 4px 0}
-.mol-count{font-size:11px;background:var(--accent-soft);color:var(--accent);padding:2px 6px;border-radius:10px;font-weight:600}
+.mol-count{font-size:12px;background:var(--accent-soft);color:var(--accent);padding:2px 6px;border-radius:10px;font-weight:600}
 .cmp-mode-bar{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px}
 .cmp-mode-btn{padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font-weight:500;font-size:13px;line-height:1.3;white-space:nowrap}
 .cmp-mode-btn:hover{background:var(--accent-soft);border-color:var(--accent)}
-.cmp-mode-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cmp-mode-btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .cond-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
 .cond-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;cursor:pointer;transition:border-color .15s,box-shadow .15s;display:flex;flex-direction:column}
 .cond-card:hover{border-color:var(--accent);box-shadow:0 3px 10px rgba(0,0,0,0.06);text-decoration:none}
 .cond-card h3{margin:0 0 6px;font-size:15px;color:var(--text);text-transform:none;letter-spacing:normal}
 .cond-card .c-meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .cond-card .c-snip{font-size:12.5px;color:var(--text);margin:6px 0 10px;line-height:1.4}
-.cond-card .c-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.cond-card .c-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 .style-section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
 .style-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.style-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;text-transform:uppercase}
+.style-badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:4px;text-transform:uppercase}
 .axis-box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
 .axis-box h4{margin:0 0 8px;font-size:13.5px;color:var(--accent);display:flex;justify-content:space-between;align-items:center}
 .code-pill{display:inline-flex;align-items:baseline;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:3px 8px;margin:3px 4px 3px 0;font-size:12px}
 .code-pill b{color:var(--text);font-family:monospace}
-.code-pill span{color:var(--muted);font-size:11px}
+.code-pill span{color:var(--muted);font-size:12px}
 .rel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
 .rel-card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
 .mono-hero{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}
@@ -285,21 +294,24 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
       <a href="#/" data-v="drugs">Drugs</a>
       <a href="#/ingredients" data-v="ingredients">Ingredients</a>
       <a href="#/compare" data-v="compare" id="cmpnav">Compare</a>
-      <details class="morenav"><summary>Insights ▾</summary><div class="menu">
+      <details class="morenav"><summary>Insights ▾</summary><div class="menu cols">
+        <div class="mgroup" role="group" aria-labelledby="mg-market"><span class="mhead" id="mg-market">Market &amp; companies</span>
         <a href="#/companies" data-v="companies">Companies</a>
-        <a href="#/antibiotics" data-v="antibiotics">Antibiotics</a>
         <a href="#/market" data-v="market">Market</a>
         <a href="#/stats" data-v="stats">Statistics</a>
         <a href="#/countries" data-v="countries">Origin</a>
+        <a href="#/pharmacies" data-v="pharmacies">Egyptian Pharmacies</a></div>
+        <div class="mgroup" role="group" aria-labelledby="mg-meds"><span class="mhead" id="mg-meds">Medicine lists</span>
+        <a href="#/antibiotics" data-v="antibiotics">Antibiotics</a>
+        <a href="#/similars" data-v="similars">EDA SIMILARS</a>
+        <a href="#/monograph" data-v="monograph">Herbal Monograph</a></div>
+        <div class="mgroup" role="group" aria-labelledby="mg-reg"><span class="mhead" id="mg-reg">Regulatory &amp; EDA</span>
         <a href="#/regulatory" data-v="regulatory">Regulatory status</a>
         <a href="#/reception" data-v="reception">EDA Portals</a>
         <a href="#/inspections/biological" data-v="inspections">Biological Inspection</a>
         <a href="#/inspections/gcp" data-v="inspections">GCP Inspection</a>
-        <a href="#/similars" data-v="similars">EDA SIMILARS</a>
-        <a href="#/monograph" data-v="monograph">Herbal Monograph</a>
         <a href="#/variations" data-v="variations">Variation Tool</a>
-        <a href="#/eda-services" data-v="eda-services">EDA Services &amp; Fees</a>
-        <a href="#/pharmacies" data-v="pharmacies">Egyptian Pharmacies</a>
+        <a href="#/eda-services" data-v="eda-services">EDA Services &amp; Fees</a></div>
       </div></details>
       <details class="morenav"><summary>Clinical ▾</summary><div class="menu">
         <a href="#/pathways" data-v="pathways">Treatment pathways</a>
@@ -388,7 +400,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <a href="../browse/monographs.html">Herbal monographs A–Z</a> · <a href="../browse/companies.html">Companies A–Z</a> · <a href="../labs/">Lab tests A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261204144943"></script>
+<script src="static_api.js?v=20261204155116"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -455,12 +467,12 @@ function hashToFilters(query){
 function renderActive(){
   const chips = [];
   if(F.ings.length) chips.push(`<span class="meta">Contains ${F.ings.length>1?"all of":""}</span>` +
-    F.ings.map((i,n)=>`<span class="chip">${esc(i.title)}<button data-rm-ing="${n}" title="Remove">×</button></span>`).join("") +
+    F.ings.map((i,n)=>`<span class="chip">${esc(i.title)}<button data-rm-ing="${n}" title="Remove" aria-label="Remove filter">×</button></span>`).join("") +
     (F.ings.length ? `<label class="chk"><input type="checkbox" id="only" ${F.only?"checked":""}> nothing else</label>` : ""));
-  if(F.atc) chips.push(`<span class="chip">Class ${esc(F.atc.code)} ${esc(F.atc.label||"")}<button data-rm-atc title="Remove">×</button></span>`);
-  if(F.treats) chips.push(`<span class="chip">Treats “${esc(F.treats)}”<button data-rm="treats" title="Remove">×</button></span>`);
-  if(F.mfr) chips.push(`<span class="chip">Made by ${esc(F.mfr)}<button data-rm="mfr" title="Remove">×</button></span>`);
-  if(F.ckey) chips.push(`<span class="chip">Applicant ${esc(F.ckey.name)}<button data-rm="ckey" title="Remove">×</button></span>`);
+  if(F.atc) chips.push(`<span class="chip">Class ${esc(F.atc.code)} ${esc(F.atc.label||"")}<button data-rm-atc title="Remove" aria-label="Remove filter">×</button></span>`);
+  if(F.treats) chips.push(`<span class="chip">Treats “${esc(F.treats)}”<button data-rm="treats" title="Remove" aria-label="Remove filter">×</button></span>`);
+  if(F.mfr) chips.push(`<span class="chip">Made by ${esc(F.mfr)}<button data-rm="mfr" title="Remove" aria-label="Remove filter">×</button></span>`);
+  if(F.ckey) chips.push(`<span class="chip">Applicant ${esc(F.ckey.name)}<button data-rm="ckey" title="Remove" aria-label="Remove filter">×</button></span>`);
   $("#active").innerHTML = chips.join(" ");
   const o = $("#only"); if(o) o.onchange = () => { F.only = o.checked; page=0; loadList(); };
 }
@@ -677,7 +689,7 @@ function productTable(rows, {ings=true, company=true, cheapest=null, limit=50} =
   const id = "pt" + Math.random().toString(36).slice(2);
   const body = rows.map((r, n) => `<tr data-go="#/drug/${r.drug_id}" ${n>=limit?'hidden':''}>
       <td><a href="#/drug/${r.drug_id}">${esc(r.trade_name || "#"+r.drug_id)}</a>
-        <button class="cmpbtn" data-cmp="${r.drug_id}" data-name="${esc(r.trade_name||"")}" title="Add to side-by-side comparison">${inTray(r.drug_id)?"✓":"+"}</button></td>
+        <button class="cmpbtn" data-cmp="${r.drug_id}" data-name="${esc(r.trade_name||"")}" title="Add to side-by-side comparison" aria-label="Compare ${esc(r.trade_name||"#"+r.drug_id)}" aria-pressed="${inTray(r.drug_id)}">${inTray(r.drug_id)?"✓":"+"}</button></td>
       ${ings ? `<td>${esc(ingText(r))}</td>` : ""}
       ${company ? `<td>${esc(r.company||"")}</td>` : ""}
       <td>${esc(r.form||"")}</td>
@@ -727,7 +739,7 @@ async function showDrug(id){
              || Object.values(d.list).find(v => v && v.trim()) || `Drug ${d.id}`;
   const det = d.detail || {fields:{},tables:{}}, f = d.facts || {};
   $("#detail").innerHTML = `${close}
-    <h2>${esc(title)} <button class="cmpbtn" data-cmp="${d.id}" data-name="${esc(title)}">${inTray(d.id) ? "✓ in comparison" : "+ compare"}</button></h2>
+    <h2>${esc(title)} <button class="cmpbtn" data-cmp="${d.id}" data-name="${esc(title)}" aria-pressed="${inTray(d.id)}">${inTray(d.id) ? "✓ in comparison" : "+ compare"}</button></h2>
     <div class="meta">#${d.id} · <span class="tag">${esc(d.type)}</span> ${statusTags(f)} ${awareTag(d.aware)}
       ${f.company ? ` · <a href="${coHref(f.company)}">${esc(f.company)}</a>` : ""}
       ${f.min_price!=null ? ` · from <span class="price">${money(f.min_price)}</span>` : ""}
@@ -887,7 +899,7 @@ async function pageIngredients(){
     <div id="ilist"><p class="meta">Loading…</p></div>`;
   const drawCombo = () => {
     $("#combo").innerHTML = COMBO.length
-      ? `<div class="chips"><b>Combination search:</b> ${COMBO.map((c,n) => `<span class="chip">${esc(c.title)}<button data-rm="${n}">×</button></span>`).join("")}
+      ? `<div class="chips"><b>Combination search:</b> ${COMBO.map((c,n) => `<span class="chip">${esc(c.title)}<button data-rm="${n}" title="Remove" aria-label="Remove ingredient">×</button></span>`).join("")}
          <label class="chk"><input type="checkbox" id="conly"> nothing else</label>
          <button class="primary" id="cgo">Find products containing ${COMBO.length>1?"all of these":"this"}</button></div>`
       : `Combination search: press <b>+ combine</b> on two or more ingredients, e.g. paracetamol + caffeine, to find products containing all of them.`;
@@ -933,8 +945,9 @@ function toggleTray(id, name){
   if(inTray(id)) TRAY = TRAY.filter(t => t.id !== id);
   else { if(TRAY.length >= 6){ alert("You can compare up to 6 products. Remove one first."); return; } TRAY.push({id, name}); }
   saveTray();
-  document.querySelectorAll(`button.cmpbtn[data-cmp="${id}"]`).forEach(b =>
-    b.textContent = inTray(id) ? (b.closest("h2") ? "✓ in comparison" : "✓") : (b.closest("h2") ? "+ compare" : "+"));
+  document.querySelectorAll(`button.cmpbtn[data-cmp="${id}"]`).forEach(b => {
+    if(b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", inTray(id));
+    b.textContent = inTray(id) ? (b.closest("h2") ? "✓ in comparison" : "✓") : (b.closest("h2") ? "+ compare" : "+"); });
 }
 function drawTray(){ $("#cmpnav").textContent = TRAY.length ? `Compare (${TRAY.length})` : "Compare"; }
 drawTray();
@@ -1521,8 +1534,8 @@ async function pageCompareIngredients(arg){
       ["Special Populations / Renal", m => m.sections.special_populations ? `<div style="max-height:140px;overflow-y:auto;font-size:12.5px">${esc(m.sections.special_populations)}</div>` : '<span class="meta">–</span>'],
       ["Egyptian Market Availability", m => `
         <b>${m.egyptian_market.registered_drugs} registered products</b><br>
-        <div style="font-size:11.5px;color:var(--muted);margin:4px 0">Forms: ${(m.egyptian_market.dosage_forms||[]).join(", ")}</div>
-        ${m.egyptian_market.sample_brands && m.egyptian_market.sample_brands.length ? `<div style="font-size:11px;margin-bottom:6px">Brands: ${esc(m.egyptian_market.sample_brands.join(", "))}</div>` : ""}
+        <div style="font-size:12px;color:var(--muted);margin:4px 0">Forms: ${(m.egyptian_market.dosage_forms||[]).join(", ")}</div>
+        ${m.egyptian_market.sample_brands && m.egyptian_market.sample_brands.length ? `<div style="font-size:12px;margin-bottom:6px">Brands: ${esc(m.egyptian_market.sample_brands.join(", "))}</div>` : ""}
         ${prodBtn(m.cid, m.title)}
       `]
     ];
@@ -1583,7 +1596,7 @@ function clinicalSubNav(on){
 }
 const CLIN_NOTE = `<p class="note"><b>Reference information, not medical advice.</b> Check the current guideline, the product leaflet and a qualified clinician before treating anyone.</p>`;
 // "View products" buttons: filter the drug list by the ingredient's PubChem compound
-const prodBtn = (cid, name) => cid ? `<button class="btn primary" style="font-size:11px;padding:2px 7px" data-prod-cid="${esc(cid)}" data-prod-name="${esc(name)}">View products</button>` : "";
+const prodBtn = (cid, name) => cid ? `<button class="btn primary" style="font-size:12px;padding:2px 7px" data-prod-cid="${esc(cid)}" data-prod-name="${esc(name)}">View products</button>` : "";
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("button[data-prod-cid]");
   if(b) showDrugList({ings: [{key: "cid:" + b.dataset.prodCid, title: b.dataset.prodName}]});
@@ -1646,7 +1659,7 @@ async function pagePathway(id){
         return `<div class="class-box">
           <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
             <b style="font-size:14px;color:var(--accent)">${esc(dc.class_name)}</b>
-            ${classCids.includes(",") ? `<button class="btn" style="font-size:11px;padding:3px 8px" onclick="location.hash='#/compare/ingredients?keys=${classCids}'">Compare these ingredients</button>` : ""}
+            ${classCids.includes(",") ? `<button class="btn" style="font-size:12px;padding:3px 8px" onclick="location.hash='#/compare/ingredients?keys=${classCids}'">Compare these ingredients</button>` : ""}
           </div>
           <div style="font-size:13px;margin:4px 0">${esc(dc.role)}</div>
           ${dc.dosing ? `<div style="font-size:12.5px;color:var(--muted);margin:3px 0"><b>Usual dosing (check the leaflet):</b> ${esc(dc.dosing)}</div>` : ""}
@@ -1655,7 +1668,7 @@ async function pagePathway(id){
             ${(dc.resolved_molecules || []).map(m => `<div class="mol-chip">
               ${m.cid ? `<a href="#/ingredient/cid:${m.cid}" style="font-weight:600">${esc(m.canonical_name)}</a>` : `<b>${esc(m.canonical_name)}</b>`}
               <span class="mol-count">${num(m.drug_count)} products</span>
-              ${m.sample_brands && m.sample_brands.length ? `<span style="font-size:11px;color:var(--muted)">e.g. ${esc(m.sample_brands.join(", "))}</span>` : ""}
+              ${m.sample_brands && m.sample_brands.length ? `<span style="font-size:12px;color:var(--muted)">e.g. ${esc(m.sample_brands.join(", "))}</span>` : ""}
               ${prodBtn(m.cid, m.canonical_name)}</div>`).join("")}
           </div></div>`;
       }).join("")}
@@ -1754,7 +1767,7 @@ async function pageCondition(id){
   catch(e) { P.innerHTML = `<h2>Health topic</h2><p class="note">${esc(e.message)}</p><p><a href="#/conditions">← All health topics</a></p>`; return; }
   const ings = (d.ingredients || []).map(m => `<tr>
       <td>${m.cid ? `<a href="#/ingredient/cid:${m.cid}" style="font-weight:600">${esc(m.name)}</a>` : `<b>${esc(m.name)}</b>`}
-        ${m.source ? `<div style="font-size:11px;color:var(--muted)">${esc(m.source)}, via PubChem</div>` : ""}</td>
+        ${m.source ? `<div style="font-size:12px;color:var(--muted)">${esc(m.source)}, via PubChem</div>` : ""}</td>
       <td style="font-size:12.5px">${esc(m.snippet || "")}</td>
       <td class="num">${num(m.products)}</td>
       <td style="text-align:end">${prodBtn(m.cid, m.name)}</td></tr>`).join("");
@@ -1936,12 +1949,12 @@ async function pageOntology(arg){
               <div style="background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column">
                 <div style="display:flex;justify-content:space-between;align-items:baseline">
                   <b style="color:var(--accent)">${esc(s.id)}</b>
-                  <span style="font-size:11px;color:var(--muted);font-family:monospace">${esc(s.format || "")}</span>
+                  <span style="font-size:12px;color:var(--muted);font-family:monospace">${esc(s.format || "")}</span>
                 </div>
                 <div style="font-size:13px;font-weight:600;margin:3px 0">${esc(s.name)}</div>
-                <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px"><b>Authority:</b> ${esc(s.authority || "International")}</div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:4px"><b>Authority:</b> ${esc(s.authority || "International")}</div>
                 <div style="font-size:12px;color:var(--text);margin-top:auto">${esc(s.scope || "")}</div>
-                ${s.official_url ? `<div style="margin-top:6px;font-size:11px"><a href="${s.official_url}" target="_blank" rel="noopener">Official Standard ↗</a></div>` : ""}
+                ${s.official_url ? `<div style="margin-top:6px;font-size:12px"><a href="${s.official_url}" target="_blank" rel="noopener">Official Standard ↗</a></div>` : ""}
               </div>
             `).join("")}
           </div>
@@ -2403,7 +2416,7 @@ Object.assign(AR, {
   "No exact match. Did you mean:": "لا توجد نتيجة مطابقة. هل تقصد:", "Also try:": "جرّب أيضًا:",
 });
 Object.assign(AR, {
-  "More ▾": "المزيد ▾", "Insights ▾": "تحليلات ▾", "Clinical ▾": "سريري ▾", "Antibiotics": "المضادات الحيوية", "Regulatory status": "الوضع التنظيمي", "Controlled substances": "المواد الخاضعة للرقابة",
+  "More ▾": "المزيد ▾", "Insights ▾": "تحليلات ▾", "Market & companies": "السوق والشركات", "Medicine lists": "قوائم الأدوية", "Regulatory & EDA": "الشؤون التنظيمية وهيئة الدواء", "Clinical ▾": "سريري ▾", "Antibiotics": "المضادات الحيوية", "Regulatory status": "الوضع التنظيمي", "Controlled substances": "المواد الخاضعة للرقابة",
   "Chemistry": "الكيمياء", "What changed": "ما الذي تغيّر", "Excel": "إكسل", "Print": "طباعة",
   "Any antibiotic group (AWaRe)": "أي مجموعة مضادات (AWaRe)", "Any antibiotic": "أي مضاد حيوي", "Access": "إتاحة (Access)", "Watch": "مراقبة (Watch)",
   "Reserve": "احتياطي (Reserve)", "Not recommended": "غير موصى به", "Unlisted combination": "تركيبة غير مدرجة",
@@ -3689,13 +3702,14 @@ $("#prev").onclick = () => { page--; loadList(); };
 $("#next").onclick = () => { page++; loadList(); };
 $("#savebtn").onclick = () => { $("#savedd").open = false; saveSearch(); };
 $("#savedlist").onclick = e => { const b = e.target.closest("button[data-saved]"); if(b){ $("#savedd").open = false; openSaved(b.dataset.saved); } };
-// drop-down menus (details.dd): close on choosing, on a click elsewhere and on Escape
+// drop-down menus (details.dd and the top nav menus): close on choosing, on a click elsewhere and on Escape
 document.addEventListener("click", e => {
-  document.querySelectorAll("details.dd[open]").forEach(d => { if(!d.contains(e.target) || e.target.closest(".ddmenu a")) d.open = false; });
+  document.querySelectorAll("details.dd[open],details.morenav[open]").forEach(d => {
+    if(!d.contains(e.target) || e.target.closest(".ddmenu a,.menu a")) d.open = false; });
 });
 document.addEventListener("keydown", e => {
   if(e.key !== "Escape") return;
-  const d = document.querySelector("details.dd[open]"); if(d){ d.open = false; d.querySelector("summary").focus(); }
+  const d = document.querySelector("details.dd[open],details.morenav[open]"); if(d){ d.open = false; d.querySelector("summary").focus(); }
 });
 $("#langbtn").onclick = () => setLang(LANG === "ar" ? "en" : "ar");
 drawSaved();
