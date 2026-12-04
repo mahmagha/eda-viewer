@@ -265,23 +265,51 @@ async function exportCsv(p){
 // plain, coated and film-coated tablets and caplets count as one dosage form (form_family() in eda_viewer.py)
 const formFamily = f => { f = nocase(f).trim().replace(/\s+/g, " ");
   return /^(?:(?:film|sugar)?[\s-]*coated\s+)?(?:tablets?|caplets?|tab\.?)$/.test(f) ? "tablet" : f; };
+// Strengths compared by amount, not spelling ("120 mg/5ml" == "2.4 gm/100ml" == "24 mg/ml", "1 gm" == "1000 mg");
+// 0 or no strength is unknown and never "the same". Same rules as strength_key() in eda_viewer.py.
+const S_MASS = {mg: 1, g: 1000, gm: 1000, gram: 1000, kg: 1e6, mcg: 1e-3, ug: 1e-3, "µg": 1e-3, iu: 1, miu: 1e6};
+const S_PER_VOL = {ml: 1, l: 1000, cc: 1}, S_PER_MASS = {g: 1, gm: 1, gram: 1, mg: 1e-3, kg: 1000};
+const S_PER_UNIT = new Set(["tab", "tablet", "tabs", "cap", "caps", "capsule"]);
+const sNum = x => x.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+function strengthKey(s){
+  let t = String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  t = t.replace(/\s*\/\s*/g, "/").replace(/(?<!\d)\.|\.(?!\d)/g, "");  // keep decimal points, drop the dots in "i.u."
+  if(!/\d/.test(t) || /^0+(\.0+)?(?![\d.])/.test(t)) return null;
+  let m = t.match(/^(\d+(?:\.\d+)?)\s*%\s*(w\/v|w\/w)?$/);
+  if(m){ const v = +m[1], kind = m[2]; return kind ? sNum(v * 10) + (kind === "w/v" ? " mg/ml" : " mg/g") : sNum(v) + " %"; }
+  m = t.match(/^(\d+(?:\.\d+)?)\s*([a-zµ]+)(?:\/(\d+(?:\.\d+)?)?\s*([a-z]+))?$/);
+  if(!m) return t;
+  let v = +m[1], unit = m[2], du = m[4];
+  if(unit in S_MASS){ v *= S_MASS[unit]; unit = unit === "iu" || unit === "miu" ? "iu" : "mg"; }
+  if(du){
+    const d = m[3] ? +m[3] : 1;
+    if(du in S_PER_VOL){ v /= d * S_PER_VOL[du]; du = "ml"; }
+    else if(du in S_PER_MASS){ v /= d * S_PER_MASS[du]; du = "g"; }
+    else if(S_PER_UNIT.has(du)){ v /= d; du = null; }
+    else v /= d;
+  }
+  return sNum(v) + " " + unit + (du ? "/" + du : "");
+}
+// equivalents never cross from medicines for people to veterinary products, biocides or cosmetics
+const audience = t => ["veterinary", "biocides", "cosmetics"].includes(nocase(t)) ? nocase(t) : "people";
 async function apiEquivalents(id){
   const D = await db(), me = D.byId.get(id);
   if(!me || !me.ings.length) return {groups: [], note: "This product has no active-ingredient list, so equivalents can't be matched."};
-  const sig = r => [...new Set(r.ings.map(([g, s]) => g.key + "\u0001" + s))].sort().join("\u0002");
+  const sig = r => [...new Set(r.ings.map(([g, s]) => g.key + "\u0001" + strengthKey(s)))].sort().join("\u0002");
   const keys = new Set(me.ings.map(([g]) => g.key)), mySig = sig(me), form = formFamily(me.form);
+  const known = me.ings.every(([, s]) => strengthKey(s) !== null), mine = audience(me.drug_type);
   const smallest = me.ings.map(([g]) => g).reduce((a, b) => a.drugs.length <= b.drugs.length ? a : b);
   const same = [], other = [];
   for(const r of smallest.drugs){
-    if(r === me) continue;
+    if(r === me || audience(r.drug_type) !== mine) continue;
     const ks = new Set(r.ings.map(([g]) => g.key));
     if(ks.size !== keys.size || [...keys].some(k => !ks.has(k))) continue;
-    (sig(r) === mySig ? same : other).push(r);
+    (known && sig(r) === mySig ? same : other).push(r);
   }
   const g1 = same.filter(r => formFamily(r.form) === form).map(productRow).sort(rank);
   const g2 = same.filter(r => formFamily(r.form) !== form).map(productRow).sort(rank);
   const g3 = other.map(productRow).sort(rank);
-  return {ingredients: ingsOf(me), price: me.min_price,
+  return {ingredients: ingsOf(me), price: me.min_price, unknown_strength: !known,
     groups: [{title: "Same active ingredients, strength and dosage form", rows: g1.slice(0, 300), total: g1.length},
              {title: "Same active ingredients and strength, other dosage forms", rows: g2.slice(0, 300), total: g2.length},
              {title: "Same active ingredients, other strengths", rows: g3.slice(0, 300), total: g3.length}]};

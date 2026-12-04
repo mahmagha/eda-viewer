@@ -388,7 +388,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <a href="../browse/monographs.html">Herbal monographs A–Z</a> · <a href="../browse/companies.html">Companies A–Z</a> · <a href="../labs/">Lab tests A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261204131204"></script>
+<script src="static_api.js?v=20261204141244"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -665,7 +665,9 @@ function ingredientsSection(d){
 }
 
 // ---------------------------------------------------------------- product tables (shared)
-const ingText = r => (r.ingredients||[]).map(i => `${i.title}${i.strength?" "+i.strength:""}`).join(" + ");
+// a strength of 0 or none (e.g. "0 mg/ml", "0 comb") is one the register doesn't give: say so instead of showing nothing or 0
+const noStrength = s => !/\d/.test(s || "") || /^\s*0+(\.0+)?(?![\d.])/.test(s);
+const ingText = r => (r.ingredients||[]).map(i => `${i.title} ${noStrength(i.strength) ? "(strength not stated)" : i.strength}`).join(" + ");
 function statusTags(r){
   return (r.license && r.license !== "Valid" ? `<span class="tag err">${esc(r.license)}</span> ` : "")
        + (r.marketing === "Marketed" ? `<span class="tag ok">marketed</span>` : r.marketing ? `<span class="tag">not marketed</span>` : "");
@@ -755,11 +757,13 @@ async function loadEquivalents(id){
   const cheapest = all.length ? Math.min(...all) : null;
   const n = e.groups[0].total + e.groups[1].total;
   let html = `<p class="meta">${n ? `${num(n)} other product${n>1?"s":""} with the same active ingredients and strength.` : "No other product has exactly the same active ingredients and strength."}
-     Salts of the same active ingredient count as equal (e.g. amoxicillin trihydrate = amoxicillin), and so do plain tablets, film-coated tablets and caplets. Always check with a pharmacist before switching.</p>`;
+     Salts of the same active ingredient count as equal (e.g. amoxicillin trihydrate = amoxicillin), and so do plain tablets, film-coated tablets and caplets.
+     Strengths are compared by amount (120 mg/5 ml = 2.4 g/100 ml), and veterinary products are never listed for a medicine for people. Always check with a pharmacist before switching.</p>
+     ${e.unknown_strength ? `<p class="note">The register gives no strength for this product, so no other product can be matched as having the same strength.</p>` : ""}`;
   e.groups.forEach((g, k) => {
     if(!g.total) return;
     html += `<h4>${esc(g.title)} (${num(g.total)})</h4>` +
-      productTable(g.rows, {ings: k === 2, cheapest: k < 2 ? cheapest : null, limit: 10});
+      productTable(g.rows, {cheapest: k < 2 ? cheapest : null, limit: 10});  // strengths shown in every group: equal amounts can be written differently
   });
   html += `<div class="toolbar"><button id="eqlist">Show all products with these ingredients in the list</button></div>`;
   $("#eq").innerHTML = html;
@@ -2455,6 +2459,8 @@ Object.assign(AR, {
   "Companies (as listed by the EDA)": "الشركات (كما تذكرها الهيئة)", "Active ingredients (as listed by the EDA)": "المواد الفعالة (كما تذكرها الهيئة)",
   "Packs and prices (as listed by the EDA)": "العبوات والأسعار (كما تذكرها الهيئة)",
   "combination (see the active ingredients)": "تركيبة (انظر المواد الفعالة)",
+  "(strength not stated)": "(التركيز غير مذكور)",
+  "The register gives no strength for this product, so no other product can be matched as having the same strength.": "لا يذكر السجل تركيزًا لهذا المنتج، لذا لا يمكن مطابقة أي منتج آخر على أنه بنفس التركيز.",
 });
 AR_RE.push(
   [/^([\d,]+) results$/, (m, a) => `${a} نتيجة`],
@@ -2466,7 +2472,7 @@ AR_RE.push(
   [/^Same active ingredients and strength, other dosage forms \(([\d,]+)\)$/, (m, a) => `نفس المواد الفعالة والتركيز، بأشكال صيدلية أخرى (${a})`],
   [/^Same active ingredients, other strengths \(([\d,]+)\)$/, (m, a) => `نفس المواد الفعالة بتركيزات أخرى (${a})`],
   [/^([\d,]+) other products? with the same active ingredients and strength\. Salts .*$/, (m, a) =>
-    `${a} منتج آخر بنفس المواد الفعالة والتركيز. تُعدّ أملاح المادة الفعالة نفسها متساوية، وكذلك الأقراص العادية والمغلفة والكبسولية الشكل. استشر الصيدلي دائمًا قبل التبديل.`],
+    `${a} منتج آخر بنفس المواد الفعالة والتركيز. تُعدّ أملاح المادة الفعالة نفسها متساوية، وكذلك الأقراص العادية والمغلفة والكبسولية الشكل. تُقارَن التركيزات بالكمية (120 مجم/5 مل = 2.4 جم/100 مل)، ولا تُعرض المنتجات البيطرية بدائلَ لدواء بشري. استشر الصيدلي دائمًا قبل التبديل.`],
   [/^([\d,]+) common conditions, each summarised by hand from one published guideline, with the Egyptian products for each medicine\.(.*)$/, (m, a) =>
     `${a} حالة شائعة، لكل منها ملخص يدوي من دليل علاجي منشور، مع المنتجات المصرية لكل دواء.`],
 );
