@@ -179,9 +179,61 @@ async function filterRows(p){
   else if(sort === "price") rows.sort((a, b) => price(a, b, 1));
   else if(sort === "price_desc") rows.sort((a, b) => price(a, b, -1));
   else if(sort === "company") rows.sort((a, b) => cmp(nocase(a.company), nocase(b.company)) || byName(a, b));
+  // a number typed on its own: the product with exactly that registration number comes first
+  if(!sort && /^\d+$/.test(q)){
+    const exact = rows.filter(r => String(r.reg_no ?? "").trim() === q);
+    if(exact.length) rows = exact.concat(rows.filter(r => String(r.reg_no ?? "").trim() !== q));
+  }
   DONE = {key: fullKey, rows, facets};
   return {D, rows, facets};
 }
+// ------------------------------------------------------------------ "did you mean" (as api_suggest() in eda_viewer.py)
+// trade names cut before the first number ("Augmentin 1g" -> "Augmentin") and ingredient names, found by shared
+// trigrams, then ranked by edit distance
+let SUGG = null;
+const grams = s => { s = `  ${s.toLowerCase()} `; const g = new Set(); for(let i = 0; i < s.length - 2; i++) g.add(s.slice(i, i + 3)); return g; };
+function editDistance(a, b){
+  let prev = Array.from({length: b.length + 1}, (_, j) => j);
+  for(let i = 1; i <= a.length; i++){
+    const cur = [i];
+    for(let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+async function apiSuggest(q){
+  q = q.trim();
+  if(q.length < 3 || !DB_READY) return {rows: []};
+  const D = await db();
+  if(!SUGG){
+    const names = new Map();
+    for(const r of D.rows){
+      const n = String(r.trade_name || "").trim(); if(!n) continue;
+      const base = n.split(/\s+\d/)[0].trim() || n, k = base.toLowerCase(), had = names.get(k);
+      names.set(k, {name: base, kind: "product", count: (had && had.kind === "product" ? had.count : 0) + 1, key: null});
+    }
+    for(const g of D.ings) if(g.title && g.drugs.length)
+      names.set(g.title.toLowerCase(), {name: g.title, kind: "ingredient", count: g.drugs.length, key: g.key});
+    const list = [...names.values()], index = new Map();
+    list.forEach((x, i) => { for(const g of grams(x.name)){ let a = index.get(g); if(!a) index.set(g, a = []); a.push(i); } });
+    SUGG = {list, index};
+  }
+  const score = new Map();
+  for(const g of grams(q)){
+    const hits = SUGG.index.get(g) || [];
+    if(hits.length > 5000) continue;  // very common trigram: not useful
+    for(const i of hits) score.set(i, (score.get(i) || 0) + 1);
+  }
+  const ql = q.toLowerCase();
+  const rows = [...score].sort((a, b) => b[1] - a[1]).slice(0, 400).map(([i]) => {
+    const x = SUGG.list[i], n = x.name.toLowerCase();
+    return {...x, score: 1 - editDistance(ql, n) / Math.max(ql.length, n.length)};
+  }).filter(x => x.score >= 0.72 && x.name.toLowerCase() !== ql)
+    .sort((a, b) => b.score - a.score || b.count - a.count).slice(0, 6)
+    .map(x => ({...x, score: Math.round(x.score * 100) / 100}));
+  return {rows};
+}
+
 async function apiList(p){
   if(!DB_READY){
     // the product table is still loading: the plain first page comes from a small file, anything else waits
@@ -210,11 +262,14 @@ async function exportCsv(p){
 }
 
 // ------------------------------------------------------------------ equivalents, ingredients, companies
+// plain, coated and film-coated tablets and caplets count as one dosage form (form_family() in eda_viewer.py)
+const formFamily = f => { f = nocase(f).trim().replace(/\s+/g, " ");
+  return /^(?:(?:film|sugar)?[\s-]*coated\s+)?(?:tablets?|caplets?|tab\.?)$/.test(f) ? "tablet" : f; };
 async function apiEquivalents(id){
   const D = await db(), me = D.byId.get(id);
   if(!me || !me.ings.length) return {groups: [], note: "This product has no active-ingredient list, so equivalents can't be matched."};
   const sig = r => [...new Set(r.ings.map(([g, s]) => g.key + "\u0001" + s))].sort().join("\u0002");
-  const keys = new Set(me.ings.map(([g]) => g.key)), mySig = sig(me), form = nocase(me.form).trim();
+  const keys = new Set(me.ings.map(([g]) => g.key)), mySig = sig(me), form = formFamily(me.form);
   const smallest = me.ings.map(([g]) => g).reduce((a, b) => a.drugs.length <= b.drugs.length ? a : b);
   const same = [], other = [];
   for(const r of smallest.drugs){
@@ -223,8 +278,8 @@ async function apiEquivalents(id){
     if(ks.size !== keys.size || [...keys].some(k => !ks.has(k))) continue;
     (sig(r) === mySig ? same : other).push(r);
   }
-  const g1 = same.filter(r => nocase(r.form).trim() === form).map(productRow).sort(rank);
-  const g2 = same.filter(r => nocase(r.form).trim() !== form).map(productRow).sort(rank);
+  const g1 = same.filter(r => formFamily(r.form) === form).map(productRow).sort(rank);
+  const g2 = same.filter(r => formFamily(r.form) !== form).map(productRow).sort(rank);
   const g3 = other.map(productRow).sort(rank);
   return {ingredients: ingsOf(me), price: me.min_price,
     groups: [{title: "Same active ingredients, strength and dosage form", rows: g1.slice(0, 300), total: g1.length},
@@ -1055,7 +1110,7 @@ const answers = {
   "/api/treats": p => apiTreats(p.get("q") || ""),
   "/api/compare": p => apiCompare((p.get("ids") || "").split(",").filter(x => /^\d+$/.test(x.trim())).map(Number)),
   "/api/changes": p => load(`changes/${p.get("since") || "latest"}.json`),
-  "/api/suggest": () => ({rows: []}),
+  "/api/suggest": p => apiSuggest(p.get("q") || ""),
   "/api/faers": () => [503, {error: "Reported side effects are looked up live from the US FDA, which needs the full viewer. " + NO_SERVER + "."}],
   "/api/sop": () => [404, {error: "SOP drafts are not published in this online copy."}],
 };

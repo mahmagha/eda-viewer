@@ -7,7 +7,7 @@
 <meta property="og:type" content="website"><meta property="og:title" content="Search the Egypt drug register: viewer (unofficial)">
 <meta property="og:description" content="Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة."><meta property="og:url" content="https://mahmagha.github.io/eda-viewer/app/">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "Egypt drug register search (unofficial)", "url": "https://mahmagha.github.io/eda-viewer/", "inLanguage": ["en", "ar"]}, {"@context": "https://schema.org", "@type": "Dataset", "name": "Egyptian Drug Authority product register (unofficial copy)", "description": "Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة.", "url": "https://mahmagha.github.io/eda-viewer/", "dateModified": "2026-11-30", "isAccessibleForFree": true, "keywords": ["Egypt", "drugs", "medicines", "EDA", "drug register", "active ingredient", "pharmacy"], "creditText": "Egyptian Drug Authority public search; PubChem; Wikidata; ChEMBL; WHO"}]</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "Egypt drug register search (unofficial)", "url": "https://mahmagha.github.io/eda-viewer/", "inLanguage": ["en", "ar"]}, {"@context": "https://schema.org", "@type": "Dataset", "name": "Egyptian Drug Authority product register (unofficial copy)", "description": "Search 90,000+ products registered with the Egyptian Drug Authority by trade name, active ingredient, company or registration number. Equivalents, packs and prices, ingredient data from PubChem. ابحث في الأدوية المسجلة في مصر بالاسم التجاري أو المادة الفعالة أو الشركة.", "url": "https://mahmagha.github.io/eda-viewer/", "dateModified": "2026-12-04", "isAccessibleForFree": true, "keywords": ["Egypt", "drugs", "medicines", "EDA", "drug register", "active ingredient", "pharmacy"], "creditText": "Egyptian Drug Authority public search; PubChem; Wikidata; ChEMBL; WHO"}]</script>
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#1a5fcf">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -180,7 +180,8 @@ details.morenav .menu a:hover{background:var(--accent-soft)}
   .topbar h1{order:1}
   #langbtn{order:2;margin-inline-start:auto}
   nav{order:3;flex:1 1 100%;width:100%;flex-wrap:wrap;overflow-x:visible;gap:2px}
-  nav a,details.morenav summary{padding:6px 8px;font-size:13.5px;white-space:nowrap}
+  nav a,details.morenav summary{padding:6px 8px;font-size:13.5px;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center}
+  #list td.tn a{display:inline-block;padding:10px 0}  /* finger-sized targets for the product names */
   details.morenav{position:static}
   details.morenav .menu{position:fixed;inset-inline:10px;top:auto;min-width:0}  /* phones: open menu spans the screen, never off its edge */
   .cmp-mode-bar{gap:6px;margin-bottom:12px;padding-bottom:8px}
@@ -386,8 +387,8 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   </div>
   <section class="panel page" id="page" hidden></section>
 </main>
-<footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <a href="../browse/monographs.html">Herbal monographs A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261130001028"></script>
+<footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <a href="../browse/monographs.html">Herbal monographs A–Z</a> · <a href="../browse/companies.html">Companies A–Z</a> · <a href="../labs/">Lab tests A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
+<script src="static_api.js?v=20261204131204"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -436,6 +437,21 @@ function params(withPage=true){
   if(withPage) p.set("page", page);
   return p;
 }
+// The address of the current drug list: the plain filters (search box, dropdowns, sort, ticks) as "#/?q=…&type=…",
+// so a search can be bookmarked, shared and reloaded. Filters picked on other pages (ingredients, ATC class, company
+// key…) aren't written, so a list using them keeps the plain "#/".
+function listHash(){
+  if(F.ings.length || F.atc || F.treats || F.mfr || F.ckey) return "#/";
+  const p = params(false);
+  return "#/" + (p.toString() ? "?" + p : "");
+}
+function hashToFilters(query){
+  const p = new URLSearchParams(query.replace(/^\?/, ""));
+  Object.assign(F, {...BLANK, ings: []});
+  for(const k of CTRLS) if(p.get(k)) F[k] = p.get(k);
+  F.price = p.get("price") === "1"; F.eml = p.get("eml") === "1";
+  writeControls(); renderActive(); page = 0; loadList();
+}
 function renderActive(){
   const chips = [];
   if(F.ings.length) chips.push(`<span class="meta">Contains ${F.ings.length>1?"all of":""}</span>` +
@@ -457,7 +473,11 @@ $("#active").addEventListener("click", e => {
 });
 function showDrugList(opts){  // used by other pages: "show these products in the drug list"
   Object.assign(F, {...BLANK, ings:[]}, opts);
-  writeControls(); renderActive(); page = 0; location.hash = "#/"; loadList();
+  writeControls(); renderActive(); page = 0;
+  // "#/list/…" links are replaced by the list's own address; from another page, it's a step forward in history
+  const lh = listHash();
+  if(/^#\/list\//.test(location.hash)) location.replace(lh); else if(location.hash !== lh) location.hash = lh;
+  loadList();
 }
 
 function hl(text){
@@ -477,7 +497,7 @@ function drawFacets(fc){
   for(const k of FACET_SELECTS){
     const sel = $("#" + k), list = fc[k];
     if(!sel || !list) continue;
-    const cur = sel.value;
+    const cur = F[k] ?? sel.value;  // F, not the menu: a value from the address may not be an option yet
     const fixed = [...sel.options].filter(o => o.value === "" || o.dataset.fixed);  // "Any …", "All except cosmetics"
     sel.textContent = "";
     for(const o of fixed) sel.append(o);
@@ -551,16 +571,27 @@ async function loadList(){
   $("#prev").disabled = page===0; $("#next").disabled = page+1>=pages;
   if(d.facets) drawFacets(d.facets);
   suggestFor(F.q, d.total);
+  const lh = listHash();
+  if(!/^#\/drug\//.test(location.hash) && /^(#\/?)?(\?|$)/.test(location.hash) && location.hash !== lh) history.replaceState(null, "", lh);
 }
 
+// The EDA detail page's own labels, cleaned for display: its spelling slips, its grid ids ("ui_gvCompanies") and
+// unnamed grid columns ("col1"); a combination product's "0.000 comb" strength points to the ingredient list.
+const EDA_LABELS = {"Physical Charcaters": "Physical characteristics", "Manfacture": "Manufacturer", "Pricable": "Priced",
+  "ui_gvCompanies": "Companies (as listed by the EDA)", "ui_gvGenerics": "Active ingredients (as listed by the EDA)",
+  "ui_gvPackages": "Packs and prices (as listed by the EDA)"};
+const edaLabel = k => EDA_LABELS[k] || (/^ui_gvPackages/.test(k) ? EDA_LABELS.ui_gvPackages : /^col\d+$/.test(k) ? "" : k);
+const edaValue = (k, v) => k === "Strength" && /^0(\.0+)?\s*comb$/i.test(String(v || "").trim()) ? "combination (see the active ingredients)" : v;
+// "2026-11-05T10:37:05+00:00" -> "5 Nov 2026"
+const fmtDate = s => { const d = new Date(s); return s && !isNaN(d) ? d.toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : (s || ""); };
 function kvTable(obj){
   const e = Object.entries(obj||{});
   if(!e.length) return '<p class="meta">None.</p>';
-  return `<table class="kv">${e.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${hl(v)}</td></tr>`).join("")}</table>`;
+  return `<table class="kv">${e.map(([k,v])=>`<tr><td>${esc(edaLabel(k))}</td><td>${hl(edaValue(k, v))}</td></tr>`).join("")}</table>`;
 }
 function rowsTable(rows){
   const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))];
-  return `<div class="sub"><table><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${hl(r[c])}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  return `<div class="sub"><table><tr>${cols.map(c=>`<th>${esc(edaLabel(c))}</th>`).join("")}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${hl(r[c])}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
 
 // ---------------------------------------------------------------- ingredient identifiers
@@ -622,7 +653,7 @@ function ingredientsSection(d){
     else if(i.status === "not_found") body = `<p class="meta">Not found in PubChem or Wikidata.</p>`;
     else if(i.status === "found") body = `<p class="meta">Matched; identifiers are still being fetched (eda_enrich.py is running).</p>`;
     else body = `<p class="meta">Not looked up yet.</p>`;
-    const ind = i.indication ? `<div class="snip"><b>Used for:</b> ${esc(i.indication.text.slice(0, 300))}${i.indication.text.length>300?"…":""}
+    const ind = i.indication ? `<div class="snip"><b>What ${esc(i.name)} is used for in general</b> (any product or route, not only this one): ${esc(i.indication.text.slice(0, 300))}${i.indication.text.length>300?"…":""}
         <span class="src">— ${esc(i.indication.source||"")} via PubChem · <a href="${ingHref(i.key)}">pharmacology ›</a></span></div>` : "";
     return `<div class="ing"><div class="ing-name"><a href="${ingHref(i.key)}" title="All products with this ingredient">${hl(i.name)}</a>
       ${i.strength ? `<span class="tag">${esc(i.strength)}</span>` : ""}
@@ -682,7 +713,7 @@ function closeDrug(){
   selected = null;
   $("#view-drugs").classList.add("nodetail");
   document.querySelectorAll("#list tbody tr.sel").forEach(tr => tr.classList.remove("sel"));
-  if(location.hash.startsWith("#/drug/")) history.replaceState(null, "", "#/");
+  if(location.hash.startsWith("#/drug/")) history.replaceState(null, "", listHash());
 }
 async function showDrug(id){
   selected = id;
@@ -698,7 +729,7 @@ async function showDrug(id){
     <div class="meta">#${d.id} · <span class="tag">${esc(d.type)}</span> ${statusTags(f)} ${awareTag(d.aware)}
       ${f.company ? ` · <a href="${coHref(f.company)}">${esc(f.company)}</a>` : ""}
       ${f.min_price!=null ? ` · from <span class="price">${money(f.min_price)}</span>` : ""}
-      · found by “${esc(d.first_query)}” · ${esc(d.scraped_at)}
+      ${window.EDA_STATIC ? "" : ` · found by “${esc(d.first_query)}”`} · <span title="${esc(d.scraped_at)}">copied ${esc(fmtDate(d.scraped_at))}</span>
       ${d.detail_url?` · <a href="${esc(d.detail_url)}" target="_blank" rel="noopener noreferrer">open on EDA site</a>`:""}
       · <a href="https://eservices.edaegypt.gov.eg/EDASearch/EDA_LBReleased.aspx" target="_blank" rel="noopener noreferrer" title="Official EDA portal (manual CAPTCHA lookup)">Check Released Batches on EDA ↗</a></div>
     ${d.error?`<div class="errbox">Detail page error: ${esc(d.error)}</div>`:""}
@@ -706,7 +737,7 @@ async function showDrug(id){
     ${d.ingredients && d.ingredients.length ? `<h3>Equivalents and alternatives</h3><div class="eq" id="eq"><p class="meta">Looking for products with the same active ingredients…</p></div>` : ""}
     ${ingredientsSection(d)}
     <h3>Detail page</h3>${kvTable(det.fields)}
-    ${Object.entries(det.tables||{}).map(([n,rows])=>`<h3>${esc(n)}</h3>${rowsTable(rows)}`).join("")}
+    ${Object.entries(det.tables||{}).map(([n,rows])=>`<h3>${esc(edaLabel(n))}</h3>${rowsTable(rows)}`).join("")}
     <h3>Search results row</h3>${kvTable(d.list)}
     ${d.has_html?`<h3>Saved page</h3><button id="rawbtn">Show the saved detail page</button><div id="raw"></div>`:""}`;
   const b = $("#rawbtn");
@@ -724,7 +755,7 @@ async function loadEquivalents(id){
   const cheapest = all.length ? Math.min(...all) : null;
   const n = e.groups[0].total + e.groups[1].total;
   let html = `<p class="meta">${n ? `${num(n)} other product${n>1?"s":""} with the same active ingredients and strength.` : "No other product has exactly the same active ingredients and strength."}
-     Salts of the same active ingredient count as equal (e.g. amoxicillin trihydrate = amoxicillin). Always check with a pharmacist before switching.</p>`;
+     Salts of the same active ingredient count as equal (e.g. amoxicillin trihydrate = amoxicillin), and so do plain tablets, film-coated tablets and caplets. Always check with a pharmacist before switching.</p>`;
   e.groups.forEach((g, k) => {
     if(!g.total) return;
     html += `<h4>${esc(g.title)} (${num(g.total)})</h4>` +
@@ -1652,7 +1683,7 @@ async function pageConditions(filter){
       `<button class="pathway-spec-btn ${s.name === group ? "on" : ""}" onclick="location.hash='${link(s.name, kind)}'">${s.name ? esc(s.name) + ` (${num(s.count)})` : "All groups"}</button>`).join(" ");
     const kindBtns = [{name: "", count: null}, ...(d.kinds || [])].map(s =>
       `<button class="pathway-spec-btn ${s.name === kind ? "on" : ""}" onclick="location.hash='${link(group, s.name)}'">${s.name ? esc(s.name) + ` (${num(s.count)})` : "All kinds"}</button>`).join(" ");
-    const cards = (d.rows || []).map(c => `
+    const card = c => `
       <a class="cond-card" href="#/condition/${esc(c.id)}">
         <div class="c-meta"><span class="tag" style="background:var(--accent-soft);color:var(--accent);font-weight:600">${esc(c.specialty)}</span>
           <span class="tag">${esc(c.kind)}</span>${c.icd10_code ? `<span class="tag">${esc(c.icd10_code)}</span>` : ""}
@@ -1660,7 +1691,11 @@ async function pageConditions(filter){
         <h3>${esc(c.title)}</h3>
         <div class="c-snip">${esc(c.summary || "")}</div>
         <div class="c-foot"><span>${c.med_count ? `${num(c.med_count)} ingredients mentioned in PubChem indications` : ""}</span></div>
-      </a>`).join("");
+      </a>`;
+    // draw the cards a batch at a time: all 1,017 at once makes a very long page, slow on phones
+    const rows = d.rows || [], BATCH = 60;
+    let shown = Math.min(BATCH, rows.length);
+    const cards = rows.slice(0, shown).map(card).join("");
     P.innerHTML = `
       <h2>Health topics</h2>
       <p class="meta">${num(d.total)} of the U.S. National Library of Medicine's MedlinePlus health topics, grouped as MedlinePlus groups them.
@@ -1672,7 +1707,14 @@ async function pageConditions(filter){
       <div class="pathway-spec-bar">${kindBtns}</div>
       <div class="pathway-spec-bar">${groupBtns}</div>
       <div style="font-size:13px;color:var(--muted);margin-bottom:8px">${num((d.rows || []).length)} topics</div>
-      <div class="cond-grid">${cards || '<p class="meta">No topic matches this filter.</p>'}</div>`;
+      <div class="cond-grid" id="condgrid">${cards || '<p class="meta">No topic matches this filter.</p>'}</div>
+      ${rows.length > shown ? `<div class="toolbar"><button type="button" id="condmore">Show more topics (${num(rows.length - shown)} more)</button></div>` : ""}`;
+    const more = $("#condmore");
+    if(more) more.onclick = () => {
+      $("#condgrid").insertAdjacentHTML("beforeend", rows.slice(shown, shown + BATCH).map(card).join(""));
+      shown = Math.min(shown + BATCH, rows.length);
+      if(shown >= rows.length) more.parentElement.remove(); else more.textContent = `Show more topics (${num(rows.length - shown)} more)`;
+    };
     let t;
     $("#cq").oninput = () => { clearTimeout(t); t = setTimeout(() => {
       location.hash = "#/conditions?" + [group && "group=" + encodeURIComponent(group), kind && "kind=" + encodeURIComponent(kind),
@@ -2362,7 +2404,7 @@ Object.assign(AR, {
   "Any antibiotic group (AWaRe)": "أي مجموعة مضادات (AWaRe)", "Any antibiotic": "أي مضاد حيوي", "Access": "إتاحة (Access)", "Watch": "مراقبة (Watch)",
   "Reserve": "احتياطي (Reserve)", "Not recommended": "غير موصى به", "Unlisted combination": "تركيبة غير مدرجة",
   "No safety flag filter": "بدون تصفية سلامة", "Ingredient withdrawn abroad": "مادة سُحبت في الخارج", "Controlled substance": "مادة خاضعة للرقابة",
-  "FDA approved": "معتمد من FDA", "EMA records": "سجلات EMA", "no FDA/EMA record": "لا سجل لدى FDA/EMA", "boxed warning": "تحذير مؤطر",
+  "FDA approved": "معتمد من FDA", "EMA records": "سجلات EMA", "no FDA/EMA record": "لا سجل لدى FDA/EMA", "US boxed warning (some forms)": "تحذير مؤطر أمريكي (لبعض الأشكال)", "boxed warning": "تحذير مؤطر",
   "controlled substance": "مادة خاضعة للرقابة", "Reported side effects (US FDA)": "الآثار الجانبية المبلغ عنها (FDA الأمريكية)",
   "Substructure search": "بحث بالبنية الجزئية", "Similar structures": "تراكيب مشابهة", "Properties table": "جدول الخصائص",
   "Find similar": "بحث عن المشابه", "Search": "بحث", "Take snapshot now": "حفظ لقطة الآن", "new products": "منتجات جديدة",
@@ -2404,6 +2446,30 @@ const AR_RE = [  // composite strings
   [/^shelf life (\d+) months$/, (m, a) => `الصلاحية ${a} شهرًا`],
   [/^([\d,]+) products$/, (m, a) => `${a} منتج`],
 ];
+// wording found untranslated while testing the public copy (Nov 2026); pathway and topic texts stay in English
+Object.assign(AR, {
+  "Filters ▾": "عوامل التصفية ▾", "Filters ▴": "عوامل التصفية ▴", "1 result": "نتيجة واحدة",
+  "Treatment pathways": "المسارات العلاجية", "Health topics (MedlinePlus)": "موضوعات صحية (MedlinePlus)",
+  "Health topics": "موضوعات صحية", "Ingredient comparator": "مقارنة المواد الفعالة", "← All treatment pathways": "← كل المسارات العلاجية",
+  "No pathway matches this filter.": "لا يوجد مسار يطابق هذا البحث.", "Loading treatment pathways…": "جارٍ تحميل المسارات العلاجية…",
+  "Companies (as listed by the EDA)": "الشركات (كما تذكرها الهيئة)", "Active ingredients (as listed by the EDA)": "المواد الفعالة (كما تذكرها الهيئة)",
+  "Packs and prices (as listed by the EDA)": "العبوات والأسعار (كما تذكرها الهيئة)",
+  "combination (see the active ingredients)": "تركيبة (انظر المواد الفعالة)",
+});
+AR_RE.push(
+  [/^([\d,]+) results$/, (m, a) => `${a} نتيجة`],
+  [/^([\d,]+) results · includes (.+)$/, (m, a, b) => `${a} نتيجة · تشمل ${b}`],
+  [/^([\d,]+) products · copied from the EDA register on (.+)$/, (m, a, b) => `${a} منتج · منسوخ من سجل هيئة الدواء في ${b}`],
+  [/^copied (.+)$/, (m, a) => `نُسخ في ${a}`],
+  [/^Show more topics \(([\d,]+) more\)$/, (m, a) => `عرض المزيد من الموضوعات (${a} أخرى)`],
+  [/^Same active ingredients, strength and dosage form \(([\d,]+)\)$/, (m, a) => `نفس المواد الفعالة والتركيز والشكل الصيدلي (${a})`],
+  [/^Same active ingredients and strength, other dosage forms \(([\d,]+)\)$/, (m, a) => `نفس المواد الفعالة والتركيز، بأشكال صيدلية أخرى (${a})`],
+  [/^Same active ingredients, other strengths \(([\d,]+)\)$/, (m, a) => `نفس المواد الفعالة بتركيزات أخرى (${a})`],
+  [/^([\d,]+) other products? with the same active ingredients and strength\. Salts .*$/, (m, a) =>
+    `${a} منتج آخر بنفس المواد الفعالة والتركيز. تُعدّ أملاح المادة الفعالة نفسها متساوية، وكذلك الأقراص العادية والمغلفة والكبسولية الشكل. استشر الصيدلي دائمًا قبل التبديل.`],
+  [/^([\d,]+) common conditions, each summarised by hand from one published guideline, with the Egyptian products for each medicine\.(.*)$/, (m, a) =>
+    `${a} حالة شائعة، لكل منها ملخص يدوي من دليل علاجي منشور، مع المنتجات المصرية لكل دواء.`],
+);
 let LANG = store.get("eda_lang", "en");
 const _orig = new WeakMap();
 function trText(s){
@@ -2454,7 +2520,7 @@ function regBadges(r){
   if(r.ema) out.push(`<span class="tag ok" title="Has EMA medicine records (via PubChem)">EMA records</span>`);
   if(r.reg_checked && !r.fda && !r.ema) out.push(`<span class="tag" title="No Drugs@FDA or EMA record found in PubChem">no FDA/EMA record</span>`);
   if(r.first_approval) out.push(`<span class="tag" title="First approval anywhere (ChEMBL)">first approved ${r.first_approval}</span>`);
-  if(r.bbw) out.push(`<span class="tag warn" title="Carries a boxed warning (ChEMBL)">boxed warning</span>`);
+  if(r.bbw) out.push(`<span class="tag warn" title="At least one US product with this ingredient carries a boxed warning (ChEMBL). It may apply only to some forms, e.g. injections.">US boxed warning (some forms)</span>`);
   if(r.withdrawn && r.withdrawn.length) out.push(`<span class="tag err" title="Withdrawn in at least one country (ChEMBL)">withdrawn in ${esc([...new Set(r.withdrawn.map(w => w.country).filter(Boolean))].slice(0,3).join(", ") || "some countries")}</span>`);
   if(r.control) out.push(`<span class="tag warn" title="${esc(r.control)}">controlled substance</span>`);
   if(r.aware) out.push(awareTag(r.aware));
@@ -3545,6 +3611,7 @@ function route(){
   if(!window._menusWired){ window._menusWired = true;  // one menu open at a time
     document.querySelectorAll("details.morenav").forEach(mn => mn.addEventListener("toggle", () => {
       if(mn.open) document.querySelectorAll("details.morenav").forEach(o => { if(o !== mn) o.open = false; }); })); }
+  if(!view && queryPart && queryPart !== "?" + params(false)) hashToFilters(queryPart);
   if(view === "drug" && arg) showDrug(+arg);
   else if(view === "ingredient") pageIngredient(arg);
   else if(view === "sop") pageSop(arg);
