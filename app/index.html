@@ -3600,6 +3600,33 @@ async function pageReception(arg){
   $("#radmin").onchange = go;
 }
 
+// ---------------------------------------------------------------- search boxes that outlive a redraw
+// A page's own search box sits inside the panel that the same search redraws: the query goes into the
+// address and route() rebuilds the panel from it, so every keystroke pause replaced the box the user
+// was typing in and focus fell to the body. Hold the live box across the redraw, put it back with the
+// caret where it was, and let anything typed during the redraw reach the filter (reported Dec 5, 2026).
+let heldSearch = null;
+function holdSearch(el){
+  if(!el || el.tagName !== "INPUT" || el.type !== "search" || !el.id) return;
+  heldSearch = {el, id: el.id, start: el.selectionStart, end: el.selectionEnd, at: Date.now()};
+}
+function releaseSearch(){
+  const h = heldSearch; if(!h) return;
+  if(Date.now() - h.at > 5000){ heldSearch = null; return; }              // the redraw never came
+  const fresh = document.getElementById(h.id);
+  if(!fresh || fresh === h.el) return;                                    // the panel is not redrawn yet
+  const away = document.activeElement;
+  if(away && away !== h.el && away !== document.body){ heldSearch = null; return; }   // the user moved on
+  heldSearch = null;
+  const asked = fresh.value;                                              // the query this redraw was for
+  h.el.oninput = fresh.oninput; h.el.onkeydown = fresh.onkeydown;         // its handlers, current filters and all
+  fresh.replaceWith(h.el);
+  h.el.focus();
+  const n = h.el.value.length;
+  h.el.setSelectionRange(Math.min(h.start, n), Math.min(h.end, n));
+  if(h.el.value !== asked) h.el.dispatchEvent(new Event("input", {bubbles: true}));  // typed mid-redraw: catch up
+}
+
 // ---------------------------------------------------------------- router
 function route(){
   const rawH = location.hash.replace(/^#\/?/, "");
@@ -3675,6 +3702,10 @@ function route(){
   if(!drugs) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
+
+// typing in a page's own search box: hold that box for the redraw that follows, then put it back
+document.addEventListener("input", e => { const t = e.target; if(t && t.closest && t.closest("#page")) holdSearch(t); }, true);
+new MutationObserver(releaseSearch).observe(document.getElementById("page"), {childList: true, subtree: true});
 
 // keep the header's real height in --hdr so the sticky product panel starts below it
 new ResizeObserver(() => document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px"))
