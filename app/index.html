@@ -3606,13 +3606,15 @@ async function pageReception(arg){
 // was typing in and focus fell to the body. Hold the live box across the redraw, put it back with the
 // caret where it was, and let anything typed during the redraw reach the filter (reported Dec 5, 2026).
 let heldSearch = null;
+const pageView = () => location.hash.replace(/^#\/?/, "").split("?")[0].split("/")[0];
 function holdSearch(el){
   if(!el || el.tagName !== "INPUT" || el.type !== "search" || !el.id) return;
-  heldSearch = {el, id: el.id, start: el.selectionStart, end: el.selectionEnd, at: Date.now()};
+  heldSearch = {el, id: el.id, view: pageView(), start: el.selectionStart, end: el.selectionEnd, at: Date.now()};
 }
 function releaseSearch(){
   const h = heldSearch; if(!h) return;
   if(Date.now() - h.at > 5000){ heldSearch = null; return; }              // the redraw never came
+  if(h.view !== pageView()){ heldSearch = null; return; }                 // another page was opened instead
   const fresh = document.getElementById(h.id);
   if(!fresh || fresh === h.el) return;                                    // the panel is not redrawn yet
   const away = document.activeElement;
