@@ -24,9 +24,9 @@ overflow-wrap:anywhere;line-height:1.5;margin-top:4px}
 padding:2px 10px;margin:2px 4px 2px 0;font-size:13px}
 td.txt{white-space:pre-line}
 .btnrow{margin:12px 0}.btnrow .btn{margin:0 8px 8px 0}
-ol.reflist{margin:0;padding-left:0;list-style:none}
-ol.reflist li{margin:0 0 10px;padding-left:2.4em;text-indent:-2.4em;font-size:.92rem;line-height:1.45}
-ol.reflist .refn{color:#6b7280;font-variant-numeric:tabular-nums}
+.reflist{margin:0;padding-left:0;list-style:none}
+.reflist li{margin:0 0 10px;padding-left:2.4em;text-indent:-2.4em;font-size:.92rem;line-height:1.45}
+.reflist .refn{color:#6b7280;font-variant-numeric:tabular-nums}
 a.const{text-decoration:underline}
 a.const.pc{text-decoration:underline dotted}
 .facts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
