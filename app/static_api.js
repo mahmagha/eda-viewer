@@ -372,13 +372,25 @@ async function groupPage(name){
 }
 
 // ------------------------------------------------------------------ what it treats
+// Phrases indication texts use interchangeably; a copy of clinical_data.TERM_SYNONYMS (change both)
+const TERM_SYNONYMS = [
+  ["prostatic hyperplasia", "prostatic hypertrophy", "prostatic enlargement", "enlarged prostate"],
+];
+function termVariants(q){
+  const ql = q.trim().toLowerCase(), out = [ql];
+  for(const group of TERM_SYNONYMS) for(const a of group)
+    if(ql.includes(a)) for(const b of group) if(b !== a) out.push(ql.replace(a, b));
+  return [...new Set(out)];
+}
 async function apiTreats(q){
   q = q.trim();
   if(q.length < 3) return {rows: [], products: 0, note: "Type at least 3 letters."};
   const [D, texts] = await Promise.all([db(), load("treats.json")]);
-  const ql = q.toLowerCase(), hits = new Map();
+  const terms = termVariants(q), hits = new Map();
   for(const [cid, section, text, source] of texts){
-    const i = text.toLowerCase().indexOf(ql);
+    const low = text.toLowerCase();
+    let i = -1, t = "";
+    for(const x of terms){ i = low.indexOf(x); if(i >= 0){ t = x; break; } }
     if(i < 0) continue;
     const k = "cid:" + cid, g = D.byKey.get(k);
     if(!g) continue;
@@ -387,8 +399,8 @@ async function apiTreats(q){
     h.sections.add(section);
     if(!h.snippet || (section === "Drug Indication" && h.source_section !== "Drug Indication")){
       const a = Math.max(0, i - 120);
-      h.snippet = (a ? "…" : "") + text.slice(a, i + q.length + 160) + (i + q.length + 160 < text.length ? "…" : "");
-      h.source = source; h.source_section = section;
+      h.snippet = (a ? "…" : "") + text.slice(a, i + t.length + 160) + (i + t.length + 160 < text.length ? "…" : "");
+      h.source = source; h.source_section = section; h.matched = text.slice(i, i + t.length);
     }
   }
   const out = [...hits.values()].sort((a, b) => cmp(!a.sections.has("Drug Indication"), !b.sections.has("Drug Indication")) || b.count - a.count);

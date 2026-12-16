@@ -17,7 +17,7 @@ Open it at **https://mahmagha.github.io/eda-viewer/**
 - Essential medicines and antibiotic groups: WHO Model List of Essential Medicines and the WHO AWaRe classification.
 - Health topics: [MedlinePlus](https://medlineplus.gov/) (U.S. National Library of Medicine). ICD-10-CM
   codes from the NLM [Clinical Table Search Service](https://clinicaltables.nlm.nih.gov/).
-- Treatment pathways: 14 summaries written for this site from the guideline named on each one. They
+- Treatment pathways: 15 summaries written for this site from the guideline named on each one. They
   are not reviewed or endorsed by those guideline bodies.
 
 Reference information only: not prescribing advice. Check product details with the EDA and a pharmacist.

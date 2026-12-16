@@ -400,7 +400,7 @@ html[dir=rtl] .bars .bt,html[dir=rtl] .bars .bf{border-radius:4px 0 0 4px}
   <section class="panel page" id="page" hidden></section>
 </main>
 <footer class="seofoot" style="padding:16px;text-align:center;font-size:13px;color:var(--muted)"><a href="../">Home</a> · <a href="../browse/">Browse medicines A–Z</a> · <a href="../browse/ingredients.html">Active ingredients A–Z</a> · <a href="../browse/monographs.html">Herbal monographs A–Z</a> · <a href="../browse/companies.html">Companies A–Z</a> · <a href="../labs/">Lab tests A–Z</a> · <span>Unofficial copy of the Egyptian Drug Authority (EDA) public register, not affiliated with the EDA. Reference information only, not medical advice: check with the EDA and a pharmacist.</span></footer>
-<script src="static_api.js?v=20261205143126"></script>
+<script src="static_api.js?v=20261216234402"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1153,7 +1153,7 @@ async function pageTreats(q){
          <button class="primary" id="tgo">Show these products in the drug list</button></div>
        <div class="sub"><table><thead><tr><th>Ingredient</th><th>Where it's mentioned</th><th class="num">Products</th></tr></thead><tbody>
        ${d.rows.map(r => `<tr><td><a href="${ingHref(r.key)}">${esc(r.title)}</a> ${r.eml ? '<span class="tag eml">WHO EML</span>' : ""}</td>
-         <td><div class="snip">${esc(r.snippet||"").replace(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "gi"), m => `<mark>${m}</mark>`)}</div>
+         <td><div class="snip">${esc(r.snippet||"").replace(new RegExp((r.matched || v).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "gi"), m => `<mark>${m}</mark>`)}</div>
            <span class="src">${esc(r.sections.join(", "))} — ${esc(r.source||"")}</span></td><td class="num">${num(r.count)}</td></tr>`).join("")}</tbody></table></div>`;
     const b = $("#tgo"); if(b) b.onclick = () => showDrugList({treats: v});
   };
@@ -1664,13 +1664,13 @@ async function pagePathway(id){
           <div style="font-size:13px;margin:4px 0">${esc(dc.role)}</div>
           ${dc.dosing ? `<div style="font-size:12.5px;color:var(--muted);margin:3px 0"><b>Usual dosing (check the leaflet):</b> ${esc(dc.dosing)}</div>` : ""}
           ${dc.pearls ? `<div class="pearl-box"><b>Note:</b> ${esc(dc.pearls)}</div>` : ""}
-          <div style="margin-top:8px"><span style="font-size:12px;color:var(--muted);font-weight:600">In the Egyptian register:</span><br>
+          ${(dc.resolved_molecules || []).length ? `<div style="margin-top:8px"><span style="font-size:12px;color:var(--muted);font-weight:600">In the Egyptian register:</span><br>
             ${(dc.resolved_molecules || []).map(m => `<div class="mol-chip">
               ${m.cid ? `<a href="#/ingredient/cid:${m.cid}" style="font-weight:600">${esc(m.canonical_name)}</a>` : `<b>${esc(m.canonical_name)}</b>`}
               <span class="mol-count">${num(m.drug_count)} products</span>
               ${m.sample_brands && m.sample_brands.length ? `<span style="font-size:12px;color:var(--muted)">e.g. ${esc(m.sample_brands.join(", "))}</span>` : ""}
               ${prodBtn(m.cid, m.canonical_name)}</div>`).join("")}
-          </div></div>`;
+          </div>` : ""}</div>`;
       }).join("")}
     </div>`).join("");
   const sp = p.special_populations || {};
